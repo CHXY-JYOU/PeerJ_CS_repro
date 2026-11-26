@@ -1,0 +1,7 @@
+﻿config,features,auc,delta_auc,trigger,recall@10,retention_vs_all,p_vs_all
+all features (full),coref+ellip+ambig+shift+turn,0.6303,0.0,0.4743,0.3596,0.9745,0.2052
+w/o shift,coref+ellip+ambig+turn,0.5653,-0.065,0.4614,0.347,0.9405,0.0115
+w/o coref,ellip+ambig+shift+turn,0.6279,-0.0024,0.4851,0.3605,0.9772,0.244
+w/o ambig,coref+ellip+shift+turn,0.6492,0.0189,0.5218,0.3688,0.9996,0.9293
+w/o ellip,coref+ambig+shift+turn,0.6272,-0.0031,0.4693,0.3591,0.9732,0.2012
+w/o turn,coref+ellip+ambig+shift,0.6262,-0.0041,0.4782,0.3561,0.9651,0.0939

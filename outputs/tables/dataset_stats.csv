@@ -1,0 +1,10 @@
+statistic,value,source
+dialogues,1013,dataset.json
+queries,5065,dataset.json
+law_articles,17229,law_library.jsonl
+law_articles_submission,17229,released file count used in experiments
+law_articles_upstream_readme,17228,upstream README/README_zh prose statement
+topics,27,LexRAG benchmark / manuscript
+expert_annotators,11,LexRAG benchmark / manuscript
+train_queries,4055,dialogue-level 8:2 split seed 42
+test_queries,1010,dialogue-level 8:2 split seed 42

@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Data: do not commit the third-party corpus or model weights
+data/raw/LexRAG/
+data/raw/*.json
+data/raw/*.jsonl
+models/
+cache/
+
+# Working outputs that can be regenerated
+outputs/runs/
+outputs/*.log
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

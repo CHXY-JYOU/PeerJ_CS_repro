@@ -1,0 +1,23 @@
+# Core
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.3
+statsmodels>=0.14
+matplotlib>=3.7
+
+# Chinese tokenization
+jieba>=0.42
+
+# Retrieval / embedding
+sentence-transformers>=2.5
+faiss-cpu>=1.7          # optional; the code falls back to NumPy if unavailable
+modelscope>=1.20         # for downloading bge-large-zh-v1.5 in mainland China
+huggingface_hub>=0.20    # fallback download path
+
+# LLM API and generation metrics
+openai>=1.30
+bert-score>=0.3.13
+
+# Optional XGBoost router
+# xgboost>=2.0

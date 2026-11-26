@@ -1,0 +1,4 @@
+﻿baseline,trigger,recall@10,retention_vs_all,note
+random triggering (analytic expectation),0.4743,0.3348,0.9074,"same trigger rate as LR router, no attribution signal"
+"random triggering (100 resamples, mean±std)",0.4743,0.3350±0.0059,0.9079±0.0159,seed=42
+LR router (full features),0.4743,0.3596,0.9745,attribution-driven

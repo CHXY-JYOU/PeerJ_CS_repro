@@ -1,0 +1,4 @@
+﻿system,recall@10,ndcg@10,trigger
+Sys-None,0.3039,0.1974,0.0
+Sys-All,0.369,0.2443,1.0
+Sys-Router,0.3596,0.2304,0.4743

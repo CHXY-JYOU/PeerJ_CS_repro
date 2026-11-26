@@ -1,0 +1,36 @@
+{
+  "metadata": {
+    "title": "PeerJ Computer Science Reproducibility Package: Turn-Level Query Rewriting Decisions in Multi-Turn Legal Consultation",
+    "upload_type": "software",
+    "description": "Code, prompts, processed model outputs, result tables, and figure-generation scripts for the PeerJ Computer Science manuscript 'Turn-Level Query Rewriting Decisions in Multi-Turn Legal Consultation: An Empirical Evaluation of Attribution-Based Routing'. The raw LexRAG corpus is not redistributed because the upstream repository does not state a license; it is available from https://github.com/CSHaitao/LexRAG. The archive reproduces the reported retrieval, routing, ablation, generation, and heterogeneity results from cached model outputs without paid API calls.",
+    "creators": [
+      {
+        "name": "Wang, Yage",
+        "affiliation": "School of Computer Science and Artificial Intelligence, Chaohu University, Chaohu 238024, Anhui, China"
+      },
+      {
+        "name": "Wu, Qilin",
+        "affiliation": "School of Computer Science and Artificial Intelligence, Chaohu University, Chaohu 238024, Anhui, China"
+      }
+    ],
+    "access_right": "open",
+    "license": "MIT",
+    "keywords": [
+      "retrieval-augmented generation",
+      "query rewriting",
+      "multi-turn legal consultation",
+      "selective routing",
+      "reproducibility"
+    ],
+    "version": "v1.0.0",
+    "publication_date": "2026-11-26",
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/CSHaitao/LexRAG",
+        "relation": "isDerivedFrom",
+        "scheme": "url"
+      }
+    ],
+    "notes": "Code is MIT licensed. The LexRAG raw corpus is third-party content and is not included. Processed outputs are provided for reproducibility only."
+  }
+}
