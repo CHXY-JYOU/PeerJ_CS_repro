@@ -1,6 +1,6 @@
 # GitHub tag, Zenodo archive, and DOI: exact steps
 
-**Status:** local repository initialized and tagged `v1.0.0` on 26 November 2026 (current `main` commit, 80 files). The remote push, GitHub release, Zenodo archive, and DOI are **not** done: this machine has no GitHub/Zenodo login and no stored token, so no remote repository or DOI can be created from the current session. The commands below are what the corresponding author must run after signing in, or what a helper must run after the accounts are connected.
+**Status (26 November 2026):** local repository initialized and tagged `v1.0.0` (current `main` commit, 80 files). A Zenodo draft (record 24558603) has been created, the reproducibility ZIP uploaded, metadata filled, and the version DOI **`10.5281/zenodo.24558603`** reserved. The Zenodo record is **not yet published**, so the DOI does not resolve until the final Publish action. The GitHub remote repository, push, and release are still **not** done; this session has no stored GitHub credential. The DOI has already been inserted into the manuscript, cover letter, README, and `CITATION.cff`.
 
 ## 1. What must be true before you start
 
@@ -71,7 +71,7 @@ Zenodo will archive the release and mint a DOI. In the Zenodo record, copy the *
 
 ## 5. Put the DOI into the files
 
-Replace every occurrence of `10.5281/zenodo.XXXXXXX` with the concept DOI:
+The version DOI `10.5281/zenodo.24558603` has been inserted into:
 
 - `PeerJ_CS_repro/README.md`
 - `PeerJ_CS_repro/CITATION.cff`
@@ -79,16 +79,16 @@ Replace every occurrence of `10.5281/zenodo.XXXXXXX` with the concept DOI:
 - `PeerJ_CS_submission/Cover_Letter_PeerJ_CS.docx` and `.txt`
 - `PeerJ_CS_submission/README_SUBMISSION.md`
 
-Then commit and push:
+The concept DOI for the record series is `10.5281/zenodo.24558602`; use it only if you need a citation that always resolves to the latest version. The version DOI is the correct one for the exact v1.0.0 artifact.
+
+Commit and push after the GitHub remote exists:
 
 ```powershell
 cd "C:\Users\潘良辰\Doubao\chats\2026-09-07\new-chat\PeerJ_CS_repro"
-git add README.md CITATION.cff
-git commit -m "Add Zenodo concept DOI"
+git add README.md CITATION.cff docs/zenodo_metadata.json
+git commit -m "Add Zenodo version DOI"
 git push
 ```
-
-Because the concept DOI is stable, you do not need a second release just to change the DOI in the repository. The archived snapshot is v1.0.0; the DOI record remains the citable archive.
 
 ## 6. If you cannot install Git
 

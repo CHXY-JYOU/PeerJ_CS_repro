@@ -1,6 +1,7 @@
 {
   "metadata": {
     "title": "PeerJ Computer Science Reproducibility Package: Turn-Level Query Rewriting Decisions in Multi-Turn Legal Consultation",
+    "doi": "10.5281/zenodo.24558603",
     "upload_type": "software",
     "description": "Code, prompts, processed model outputs, result tables, and figure-generation scripts for the PeerJ Computer Science manuscript 'Turn-Level Query Rewriting Decisions in Multi-Turn Legal Consultation: An Empirical Evaluation of Attribution-Based Routing'. The raw LexRAG corpus is not redistributed because the upstream repository does not state a license; it is available from https://github.com/CSHaitao/LexRAG. The archive reproduces the reported retrieval, routing, ablation, generation, and heterogeneity results from cached model outputs without paid API calls.",
     "creators": [

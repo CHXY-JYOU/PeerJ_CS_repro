@@ -2,9 +2,9 @@
 
 **Paper:** *Turn-Level Query Rewriting Decisions in Multi-Turn Legal Consultation: An Empirical Evaluation of Attribution-Based Routing*
 
-This repository contains the code, prompts, processed model outputs, result tables, and figure-generation scripts for the manuscript submitted to **PeerJ Computer Science**. It is intended to satisfy PeerJ CS's code-and-data availability requirement: the materials needed to reproduce the reported results are available at submission time, and the repository is designed to be archived on Zenodo with a DOI.
+This repository contains the code, prompts, processed model outputs, result tables, and figure-generation scripts for the manuscript submitted to **PeerJ Computer Science**. It satisfies PeerJ CS's code-and-data availability requirement: the materials needed to reproduce the reported results are available at submission time, and the repository is archived on Zenodo.
 
-> **Zenodo DOI:** `10.5281/zenodo.XXXXXXX` — replace this placeholder after the first Zenodo archive. Do not submit the manuscript with the placeholder.
+> **Zenodo DOI:** `10.5281/zenodo.24558603`
 
 ---
 
@@ -168,7 +168,7 @@ The code in this repository is released under the MIT License (`LICENSE`). This 
 | `bert-base-chinese` (BERTScore) | HuggingFace | MIT |
 | Python packages | see `requirements-lock.txt` | respective licenses |
 
-If a Zenodo archive is used, cite the archive DOI in the manuscript's Code Availability section and in the submission system. The exact GitHub tag, Zenodo toggle, release, and DOI-backfill steps are in `docs/DOI_AND_ARCHIVE.md`; the deposit metadata template is `docs/zenodo_metadata.json`.
+The archive is available at Zenodo (`10.5281/zenodo.24558603`) and should be cited in the manuscript's Code Availability section and in the submission system. The exact GitHub tag, Zenodo toggle, release, and DOI-backfill steps are in `docs/DOI_AND_ARCHIVE.md`; the deposit metadata template is `docs/zenodo_metadata.json`.
 
 ---
 
@@ -253,7 +253,7 @@ If a number fails, do not edit the CSV by hand. Re-run the corresponding script 
 1. **Law-count mismatch — resolved.** The corpus contains 17,229 unique records; the manuscript now uses 17,229 and adds a footnote that the upstream README says 17,228. See `docs/LAW_COUNT_DECISION.md`. Do not revert to 17,228 without rebuilding and re-running the indexes.
 2. **Legacy retention numbers — resolved in the manuscript.** The 1122 manuscript uses **97.5% absolute retention** and **85.6% incremental retention**. Older files (`results/tables/paper2_tables.md` in the original experiment folder) still contain 99.7% and must not be uploaded or cited.
 3. **AI-writing statement — replaced.** The 1117 draft's sentence "the manuscript text itself was written by the authors without LLM assistance" has been removed. The submission manuscript now says that the authors reviewed and verified all text. If generative AI was used for translation or polishing, add the disclosure from `docs/AI_DISCLOSURE.md` before submission.
-4. **DOI placeholder — blocking until the archive exists.** Replace `10.5281/zenodo.XXXXXXX` in the README, `CITATION.cff`, manuscript, and submission form after Zenodo archiving. A placeholder cannot be submitted as a real DOI.
+4. **DOI — resolved.** The archive DOI is `10.5281/zenodo.24558603`, and it is now in the README, `CITATION.cff`, manuscript, cover letter, and submission form. Do not submit a placeholder DOI.
 
 ---
 
@@ -261,12 +261,10 @@ If a number fails, do not edit the CSV by hand. Re-run the corresponding script 
 
 ```bibtex
 @misc{peerjcs_repro_2026,
-  title  = {PeerJ Computer Science Reproducibility Package: Selective Query Rewriting for Multi-Turn Legal Consultation RAG},
+  title  = {PeerJ Computer Science Reproducibility Package: Turn-Level Query Rewriting Decisions in Multi-Turn Legal Consultation},
   author = {Wang, Yage and Wu, Qilin},
   year   = {2026},
-  doi    = {10.5281/zenodo.XXXXXXX},
+  doi    = {10.5281/zenodo.24558603},
   note   = {Code and processed outputs; LexRAG raw data obtained from the original repository}
 }
 ```
-
-Replace the author list and DOI before archiving.
