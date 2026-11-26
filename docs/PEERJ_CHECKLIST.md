@@ -56,7 +56,7 @@ If the LexRAG authors confirm redistribution, replace the middle sentence with t
 ```text
 Code Availability. All code, prompts, configuration files, result tables, and
 figure-generation scripts are available at
-https://github.com/wangyage/PeerJ_CS_repro and archived at
+https://github.com/CHXY-JYOU/PeerJ_CS_repro and archived at
 https://doi.org/10.5281/zenodo.XXXXXXX. The repository includes a README with
 the exact run order, Python version, dependencies, random seed, model names, and
 API parameters. The embedding model is downloaded by script and is not committed.

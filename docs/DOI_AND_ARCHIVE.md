@@ -24,8 +24,8 @@ cd "C:\Users\潘良辰\Doubao\chats\2026-09-07\new-chat\PeerJ_CS_repro"
 & $git log --oneline -1
 & $git tag -n1
 
-# Remote owner is wangyage; the repository must exist before this push.
-& $git remote add origin https://github.com/wangyage/PeerJ_CS_repro.git
+# Remote owner is CHXY-JYOU; the repository must exist before this push.
+& $git remote add origin https://github.com/CHXY-JYOU/PeerJ_CS_repro.git
 & $git push -u origin main --tags
 ```
 
