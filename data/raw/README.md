@@ -16,7 +16,7 @@ Why not bundled:
 
 - The upstream repository `https://github.com/CSHaitao/LexRAG` has no `LICENSE` file and its README does not state a license.
 - The files are third-party content; the MIT license of this repository does not cover them.
-- Before publishing a Zenodo archive, confirm redistribution terms with the LexRAG authors or keep the raw files out of the archive and point to the original repository.
+- The Zenodo archive and the submission package are built without these files; readers obtain them from the upstream repository under its own terms.
 
 Expected counts:
 
