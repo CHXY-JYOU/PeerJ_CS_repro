@@ -137,12 +137,9 @@ The LexRAG corpus is publicly available at:
 - Repository: <https://github.com/CSHaitao/LexRAG>
 - Files: `data/dataset.json`, `data/law_library.jsonl`
 
-As of the preparation of this package, the upstream repository **does not contain a LICENSE file and its README does not state a license**. Therefore, this package does **not** redistribute the raw corpus. `scripts/download_lexrag.py` downloads it from the upstream repository. Before publishing the archive, the authors should:
+As of the preparation of this package, the upstream repository **does not contain a LICENSE file and its README does not state a license**. Therefore, this package does **not** redistribute the raw corpus. `scripts/download_lexrag.py` fetches it from the upstream repository, and anyone who uses the data does so under the upstream terms. The Zenodo archive is built the same way and carries only the code and the processed outputs.
 
-1. Contact the LexRAG authors to confirm the license and the permitted form of redistribution; or
-2. Keep the raw data out of the archive and state in the manuscript that the data are available from the original repository under its own terms.
-
-A suitable Data Availability statement is in `docs/PEERJ_CHECKLIST.md`.
+The Data Availability statement used in the manuscript, which points readers to the original repository, is in `docs/PEERJ_CHECKLIST.md`.
 
 ### 4.2 Processed model outputs are included
 
@@ -168,7 +165,7 @@ The code in this repository is released under the MIT License (`LICENSE`). This 
 | `bert-base-chinese` (BERTScore) | HuggingFace | MIT |
 | Python packages | see `requirements-lock.txt` | respective licenses |
 
-The archive is available at Zenodo (`10.5281/zenodo.24558603`) and should be cited in the manuscript's Code Availability section and in the submission system. The exact GitHub tag, Zenodo toggle, release, and DOI-backfill steps are in `docs/DOI_AND_ARCHIVE.md`; the deposit metadata template is `docs/zenodo_metadata.json`.
+The archive is available at Zenodo (`10.5281/zenodo.24558603`) and is cited in the manuscript's Code Availability section and in the submission system. The exact GitHub tag, Zenodo toggle, release, and DOI-backfill steps are in `docs/DOI_AND_ARCHIVE.md`; the deposit metadata template is `docs/zenodo_metadata.json`.
 
 ---
 
