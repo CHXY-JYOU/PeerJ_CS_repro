@@ -113,4 +113,4 @@ Do not upload `cache/`, raw LexRAG data, model weights, or API keys.
 # - files: README, code, prompts, processed outputs, tables, figures
 ```
 
-Do not submit the manuscript while the DOI field still says `XXXXXXX`.
+The manuscript must cite the final version DOI (`10.5281/zenodo.24558603`); a placeholder would block submission.
