@@ -18,4 +18,4 @@ python scripts/run_all.py --execute --reuse-generated
 
 `src/rewrite.py` already falls back to `data/processed/rewrites.jsonl` when `outputs/rewrites.jsonl` is absent. `scripts/run_all.py --reuse-generated` copies the generations file.
 
-Do not upload `generations.jsonl` to a public archive if the upstream data license does not allow derived redistribution. In that case, keep it in the private review copy or replace it with a script that regenerates the answers.
+`generations.jsonl` is part of the published archive (version DOI `10.5281/zenodo.24558603`). It holds model responses to benchmark queries, not the raw LexRAG corpus, and is released as a derived output under `DATA_LICENSE.md`. Readers who need the original dialogue text should obtain it from the upstream LexRAG repository.
