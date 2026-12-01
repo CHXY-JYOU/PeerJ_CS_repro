@@ -12,13 +12,13 @@
 | Median first decision (collected) | about 35 days |
 | APC (collected) | 2,370 USD plus local taxes |
 | Warning list | Not on the Chinese Early Warning Journal List (as collected) |
-| Review model | Open peer review; soundness-based, not novelty-only |
+| Review model | Single-anonymized peer review; review reports and the submitted manuscript are published; soundness-based, not novelty-only |
 
 PeerJ CS is a reasonable "stable and fast" target for an empirical RAG evaluation. It is not a top-tier AI venue, so do not oversell the contribution; the paper's strength is the controlled comparison and the honest boundary conditions.
 
 ## 2. Hard requirements
 
-- [ ] Code and raw data are available **at submission**, not "upon request".
+- [ ] Code and the data underlying the reported results are available **at submission**, not "upon request". The raw LexRAG corpus is the one exception: it is not redistributed, and the manuscript states this and links upstream (see section 3, item 5).
 - [ ] GitHub/GitLab repository is archived on Zenodo and has a DOI.
 - [ ] Data are machine-readable (CSV/JSON/JSONL). PDFs, PPTs, and screenshots of tables do not count.
 - [ ] Third-party code is cited with a DOI or Software Heritage ID.
@@ -30,13 +30,13 @@ PeerJ CS is a reasonable "stable and fast" target for an empirical RAG evaluatio
 - [ ] Figures and tables are uploaded as separate files, not only embedded in the manuscript.
 - [ ] Data Availability and Code Availability sections contain the final DOI, not a placeholder.
 
-## 3. Before you submit: five blocking checks
+## 3. Before you submit: five checks
 
 1. **Law count — resolved.** Use **17,229** everywhere. The released `law_library.jsonl` has 17,229 unique records; the upstream README's 17,228 is stale prose. See `docs/LAW_COUNT_DECISION.md`. Do not leave both numbers in the paper.
 2. **Retention number — resolved.** Use 97.5% absolute retention (0.3596 / 0.3690) and 85.6% incremental retention. Remove the old 99.7% figure from all table notes and cover materials.
 3. **AI statement — resolved by neutral wording.** The submission manuscript no longer contains "without LLM assistance". If generative AI was used for translation, polishing, code, or figures, add a truthful disclosure from `AI_DISCLOSURE.md`; if not, the neutral author-responsibility sentence is sufficient.
-4. **DOI — blocking until the archive exists.** Replace `10.5281/zenodo.XXXXXXX` in the README, `CITATION.cff`, manuscript, and submission system after Zenodo archiving.
-5. **Data license — blocking until confirmed.** LexRAG has no LICENSE file. Confirm with the authors, or keep raw data out of the archive and provide the upstream URL and access conditions.
+4. **DOI — resolved.** Zenodo record 24558603 is published (version 1.0.0): version DOI `10.5281/zenodo.24558603`, concept DOI `10.5281/zenodo.24558602`. It is already cited in the README, `CITATION.cff`, manuscript, and submission materials.
+5. **Data license — resolved by exclusion.** LexRAG has no LICENSE file, so neither the repository nor the Zenodo archive contains raw corpus files; they hold code and derived outputs only (`DATA_LICENSE.md`), and the Data Availability statement points readers to the upstream repository.
 
 ## 4. Suggested Data Availability statement
 
@@ -46,7 +46,7 @@ https://github.com/CSHaitao/LexRAG. The raw corpus is not redistributed in this
 repository because the upstream repository does not state a license; users should
 obtain it from the original repository under its terms. The processed model outputs,
 prompts, result tables, and code needed to reproduce the reported results are
-available at Zenodo: https://doi.org/10.5281/zenodo.XXXXXXX.
+available at Zenodo: https://doi.org/10.5281/zenodo.24558603.
 ```
 
 If the LexRAG authors confirm redistribution, replace the middle sentence with the actual license and include the raw files in the archive.
@@ -57,7 +57,7 @@ If the LexRAG authors confirm redistribution, replace the middle sentence with t
 Code Availability. All code, prompts, configuration files, result tables, and
 figure-generation scripts are available at
 https://github.com/CHXY-JYOU/PeerJ_CS_repro and archived at
-https://doi.org/10.5281/zenodo.XXXXXXX. The repository includes a README with
+https://doi.org/10.5281/zenodo.24558603. The repository includes a README with
 the exact run order, Python version, dependencies, random seed, model names, and
 API parameters. The embedding model is downloaded by script and is not committed.
 ```

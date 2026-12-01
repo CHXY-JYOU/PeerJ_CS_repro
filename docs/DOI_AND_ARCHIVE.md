@@ -1,14 +1,14 @@
 # GitHub tag, Zenodo archive, and DOI: exact steps
 
-**Status (26 November 2026):** local repository initialized and tagged `v1.0.0` (current `main` commit, 80 files). A Zenodo draft (record 24558603) has been created, the reproducibility ZIP uploaded, metadata filled, and the version DOI **`10.5281/zenodo.24558603`** reserved. The Zenodo record is **not yet published**, so the DOI does not resolve until the final Publish action. The GitHub remote repository, push, and release are still **not** done; this session has no stored GitHub credential. The DOI has already been inserted into the manuscript, cover letter, README, and `CITATION.cff`.
+**Status (1 December 2026):** the repository is public at `https://github.com/CHXY-JYOU/PeerJ_CS_repro` (80 files on `main`), and Zenodo record **24558603** is published as version 1.0.0 with open files under CC BY 4.0. The version DOI **`10.5281/zenodo.24558603`** resolves; the concept DOI is `10.5281/zenodo.24558602`. The DOI is cited in the manuscript, the cover letter, the README, and `CITATION.cff`. The steps below record how the archive was created and are already complete.
 
 ## 1. What must be true before you start
 
-- [ ] GitHub account that will own `PeerJ_CS_repro`.
-- [ ] Zenodo account (same email as GitHub is convenient).
+- [x] GitHub account that will own `PeerJ_CS_repro`.
+- [x] Zenodo account (same email as GitHub is convenient).
 - [x] Git for Windows is installed at `C:\Program Files\Git\cmd\git.exe`; it is not on `PATH`, so use the full path or add it to `PATH`. Version 2.43.0.
 
-- [ ] The LexRAG license situation is understood. The upstream repository has no LICENSE file. Keep the raw corpus out of the repository and out of the Zenodo archive unless the LexRAG authors confirm redistribution. The current package already excludes raw data.
+- [x] The LexRAG license situation is understood. The upstream repository has no LICENSE file. Keep the raw corpus out of the repository and out of the Zenodo archive unless the LexRAG authors confirm redistribution. The current package already excludes raw data.
 
 ## 2. Create the GitHub repository
 
