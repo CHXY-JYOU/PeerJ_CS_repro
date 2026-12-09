@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
-"""法条向量预计算脚本（独立进程，断点续传）。
+"""Precompute provision embeddings (standalone process, resumable).
 
-用法:
-    D:\\anaconda202608\\python.exe precompute_vectors.py
+Usage:
+    python precompute_vectors.py
 
-特性:
-- 分块编码（默认每 500 条一存），中途崩溃可续跑
-- 完成后合并为 cache/law_vectors_dense.npy（retrieve.py 自动命中）
-- 进度写入 cache/precompute.log
+Features:
+- Encoded in chunks (500 provisions per chunk by default), so an interrupted
+  run resumes where it stopped
+- Chunks are merged into cache/law_vectors_dense.npy on completion, which
+  retrieve.py picks up automatically
+- Progress is written to cache/precompute.log
 """
 import json
 import os
@@ -18,7 +20,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-# CPU 推理线程显式拉满
+# Fill all CPU inference threads explicitly.
 os.environ.setdefault("OMP_NUM_THREADS", str(os.cpu_count()))
 os.environ.setdefault("MKL_NUM_THREADS", str(os.cpu_count()))
 import torch
@@ -28,7 +30,7 @@ from src import config
 from src.retrieve import DenseRetriever
 
 CHUNK = 500
-ENCODE_BATCH = 16  # RTX 3060 12GB 上 batch 64 显存爆满导致速度雪崩，16 最稳
+ENCODE_BATCH = 16  # On a 12 GB RTX 3060 a batch of 64 exhausts memory and throughput collapses; 16 is the most stable setting.
 LOG = os.path.join(config.PROJECT_ROOT, "cache", "precompute.log")
 PART_DIR = os.path.join(config.PROJECT_ROOT, "cache", "parts")
 FINAL = os.path.join(config.PROJECT_ROOT, "cache", "law_vectors_dense.npy")
@@ -43,25 +45,25 @@ def log(msg):
 
 def main():
     os.makedirs(PART_DIR, exist_ok=True)
-    # 加载法条
+    # Load the provision library.
     with open(config.LAW_LIBRARY_PATH, "r", encoding="utf-8") as f:
         laws = [json.loads(l) for l in f if l.strip()]
     texts = [law.get("name", law.get("title", "")) + "。" + law.get("content", "") for law in laws]
     n = len(texts)
-    log(f"法条总数: {n}")
+    log(f"Provisions: {n}")
 
-    # 已完成的块
+    # Chunks already on disk.
     done_parts = {}
     for fn in os.listdir(PART_DIR):
         if fn.startswith("part_") and fn.endswith(".npy"):
             start = int(fn.split("_")[1].replace(".npy", ""))
             done_parts[start] = os.path.join(PART_DIR, fn)
-    log(f"已有进度: {len(done_parts)} 块 / 共 {n // CHUNK + (1 if n % CHUNK else 0)} 块")
+    log(f"Existing progress: {len(done_parts)} chunks / {n // CHUNK + (1 if n % CHUNK else 0)} total")
 
-    # 加载模型（只加载一次）
+    # Load the model once.
     r = DenseRetriever(laws=[])
     embedder = r.embedder
-    log(f"模型加载完成，device: {embedder.device}")
+    log(f"Model loaded, device: {embedder.device}")
 
     t0 = time.time()
     for start in range(0, n, CHUNK):
@@ -78,19 +80,19 @@ def main():
         rate = len(chunk) / el
         done_count = len(done_parts) * CHUNK
         eta = (n - done_count) / rate / 60
-        log(f"块 {start//CHUNK + 1}: {len(chunk)} 条用时 {el:.0f}s "
-            f"({rate:.1f} 条/s)，累计 {min(done_count, n)}/{n}，预计剩余 {eta:.0f} 分钟")
+        log(f"Chunk {start//CHUNK + 1}: {len(chunk)} provisions in {el:.0f}s "
+            f"({rate:.1f}/s), {min(done_count, n)}/{n} done, about {eta:.0f} min remaining")
 
-    # 合并
-    log("合并分块...")
+    # Merge the chunks.
+    log("Merging chunks ...")
     starts = sorted(done_parts.keys())
     vecs = np.concatenate([np.load(done_parts[s]) for s in starts], axis=0)
     np.save(FINAL, vecs)
-    log(f"完成: {FINAL} ({vecs.shape[0]} x {vecs.shape[1]})")
-    # 清理分块
+    log(f"Done: {FINAL} ({vecs.shape[0]} x {vecs.shape[1]})")
+    # Remove the temporary chunks.
     for s in starts:
         os.remove(done_parts[s])
-    log("分块已清理")
+    log("Chunks cleaned up")
 
 
 if __name__ == "__main__":

@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
-"""统计方案（四层）：
-1) 配对 Wilcoxon + rank-biserial r（三系统两两比较）
-2) Kruskal-Wallis + ε²（属性分档异质性）
-3) LR 系数显著性（路由判别力）
-4) Benjamini-Hochberg FDR 校正
-输出结果表格到 outputs/tables/*.csv
+"""Statistical analysis (four layers):
+1) paired Wilcoxon tests with the rank-biserial effect size (pairwise system
+   comparisons);
+2) Kruskal-Wallis with epsilon-squared (heterogeneity across feature bins);
+3) significance of the logistic-regression coefficients (routing
+   discriminability);
+4) Benjamini-Hochberg FDR correction.
+
+Result tables are written to outputs/tables/*.csv.
 """
 import json
 import os
@@ -14,10 +17,15 @@ from scipy import stats
 
 from . import config
 
+FEATURE_NAMES = ["coref", "ellip", "ambig", "shift", "turn"]
 
-# ============ 第 1 层：配对 Wilcoxon ============
+
+# ============ Layer 1: paired Wilcoxon ============
 def wilcoxon_paired(a, b, alternative="two-sided"):
-    """a, b: 逐查询配对的指标序列。返回 (W, p, rank-biserial r)。"""
+    """a, b: per-query paired metric sequences.
+
+    Returns (W, p, rank-biserial r).
+    """
     if len(a) == 0 or len(b) == 0:
         return (np.nan, np.nan, np.nan)
     a, b = np.asarray(a, dtype="float64"), np.asarray(b, dtype="float64")
@@ -30,13 +38,16 @@ def wilcoxon_paired(a, b, alternative="two-sided"):
     except ValueError:
         return (np.nan, 1.0, 0.0)
     n = len(d)
-    r = W / (n * (n + 1) / 2) * 2 - 1  # rank-biserial 近似：r = 2W/(n(n+1)) - 1
+    r = W / (n * (n + 1) / 2) * 2 - 1  # rank-biserial approximation: r = 2W/(n(n+1)) - 1
     return (float(W), float(p), float(r))
 
 
-# ============ 第 2 层：Kruskal-Wallis + ε² ============
+# ============ Layer 2: Kruskal-Wallis + epsilon-squared ============
 def kruskal_eps2(groups):
-    """groups: list of 数值序列（分档）。返回 (H, p, epsilon²)。"""
+    """groups: list of numeric sequences (one per bin).
+
+    Returns (H, p, epsilon-squared).
+    """
     valid = [np.asarray(g, dtype="float64")[~np.isnan(np.asarray(g, dtype="float64"))] for g in groups]
     valid = [g for g in valid if len(g) > 0]
     if len(valid) < 2:
@@ -47,42 +58,45 @@ def kruskal_eps2(groups):
     return (float(H), float(p), float(eps2))
 
 
-# ============ 第 3 层：混合效应模型（对话级随机截距）============
+# ============ Layer 3: mixed-effects model (random intercept per dialogue) ====
 def mixed_effect_delta(X, y, groups):
-    """Δ ~ 属性 + 轮次 + (1|对话)。
-    使用 statsmodels MixedLM（要求对话组样本足够）；不足时退化为 OLS。
-    返回系数表 DataFrame。"""
+    """delta ~ features + turn + (1 | dialogue).
+
+    Uses statsmodels MixedLM, which requires enough samples per dialogue group;
+    when the data are too sparse the fit degrades to OLS. Returns a coefficient
+    table as a DataFrame.
+    """
     try:
         import statsmodels.api as sm
         import statsmodels.formula.api as smf
-        df = pd.DataFrame(X, columns=config.FEATURE_NAMES)
+        df = pd.DataFrame(X, columns=FEATURE_NAMES)
         df["delta"] = y
         df["conv_id"] = groups
         df = df.dropna(subset=["delta"])
         if len(df) < 20 or df["conv_id"].nunique() < 5:
-            raise ValueError("样本不足，退化 OLS")
-        formula = "delta ~ " + " + ".join(config.FEATURE_NAMES)
+            raise ValueError("insufficient samples, falling back to OLS")
+        formula = "delta ~ " + " + ".join(FEATURE_NAMES)
         model = smf.mixedlm(formula, df, groups=df["conv_id"])
         result = model.fit(reml=False, maxiter=200)
-        coef = result.params[1:]  # 去截距
+        coef = result.params[1:]  # drop the intercept
         pvals = result.pvalues[1:]
         return pd.DataFrame({"coef": coef, "p": pvals, "significant": pvals < 0.05})
     except Exception as e:
-        print(f"[stats] 混合效应不可用（{e}），退化 OLS")
+        print(f"[stats] Mixed model unavailable ({e}); falling back to OLS")
         import statsmodels.api as sm
-        df = pd.DataFrame(X, columns=config.FEATURE_NAMES)
+        df = pd.DataFrame(X, columns=FEATURE_NAMES)
         df["delta"] = y
         df = df.dropna(subset=["delta"])
-        Xm = sm.add_constant(df[config.FEATURE_NAMES])
+        Xm = sm.add_constant(df[FEATURE_NAMES])
         result = sm.OLS(df["delta"], Xm).fit()
         coef = result.params[1:]
         pvals = result.pvalues[1:]
         return pd.DataFrame({"coef": coef, "p": pvals, "significant": pvals < 0.05})
 
 
-# ============ 第 4 层：BH-FDR ============
+# ============ Layer 4: BH-FDR ============
 def bh_fdr(pvals):
-    """Benjamini-Hochberg FDR 校正，返回 q 值。"""
+    """Benjamini-Hochberg FDR correction; returns q values."""
     pvals = np.asarray([p for p in pvals if not np.isnan(p)], dtype="float64")
     if len(pvals) == 0:
         return np.array([])
@@ -98,17 +112,19 @@ def bh_fdr(pvals):
     return qvals
 
 
-# ============ 汇总输出 ============
+# ============ Summary output ============
 def save_table(df, name):
     path = os.path.join(config.TABLES_DIR, name)
     df.to_csv(path, index=False, encoding="utf-8-sig")
-    print(f"[stats] 已保存表格: {path}")
+    print(f"[stats] Table saved: {path}")
     return path
 
 
 def summarize_paired(results_dict, metric_keys=("recall@10", "ndcg@10")):
-    """results_dict: {sys_name: {query_key: {metric: value}}}。
-    返回三系统两两配对比较表。"""
+    """results_dict: {system_name: {query_key: {metric: value}}}.
+
+    Returns a pairwise comparison table across systems.
+    """
     names = list(results_dict.keys())
     rows = []
     for i in range(len(names)):
@@ -119,7 +135,7 @@ def summarize_paired(results_dict, metric_keys=("recall@10", "ndcg@10")):
                 va = [results_dict[a][k].get(m, np.nan) for k in common]
                 vb = [results_dict[b][k].get(m, np.nan) for k in common]
                 W, p, r = wilcoxon_paired(va, vb)
-                rows.append({"对比": f"{a} vs {b}", "指标": m, "n": len(common),
+                rows.append({"comparison": f"{a} vs {b}", "metric": m, "n": len(common),
                              "W": W, "p": p, "rank_biserial_r": r})
     df = pd.DataFrame(rows)
     if len(df) > 0 and "p" in df:

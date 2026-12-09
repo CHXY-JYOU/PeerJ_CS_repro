@@ -73,7 +73,7 @@ Delete the disclosure rather than writing a denial that cannot be supported. If 
 This is the workflow that keeps terminology stable and avoids "obviously translated" prose.
 
 1. **Freeze the Chinese manuscript.** Do not edit the Chinese and English at the same time.
-2. **Build a terminology table.** One row per term: Chinese, English, forbidden variants, first-use definition. The existing `论文2_核心术语中英对照表.docx` is the base. Treat it as immutable during translation.
+2. **Build a terminology table.** One row per term: Chinese, English, forbidden variants, first-use definition. The existing terminology table (Chinese-English glossary for Paper 2) is the base. Treat it as immutable during translation.
 3. **Translate section by section.** Translate one section, then revise it before moving on. Do not translate the whole paper in one prompt.
 4. **Human rewrite pass.** Read the English aloud; split long sentences; replace nominalizations with verbs; remove repetitive transitions; keep numbers and citations unchanged.
 5. **Terminology audit.** Search for each forbidden variant and replace it. Check that a term is defined at first use and then used consistently.

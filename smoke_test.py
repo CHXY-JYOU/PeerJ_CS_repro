@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""冒烟测试：合成数据验证 路由+统计+可视化 链路可运行。不涉及真实 LexRAG 数据。"""
+"""Smoke test: verifies that the routing + statistics + visualisation chain runs
+end to end on synthetic data. The real LexRAG data is not involved."""
 import sys, os
 import numpy as np
 
@@ -26,9 +27,9 @@ def main():
     pred = router.predict(X[test_idx])
     proba = router.predict_proba(X[test_idx])[:, 1]
     rm = routing.router_metrics(y[test_idx], pred, proba)
-    print("路由质量:", {k: round(v, 4) if isinstance(v, float) else v for k, v in rm.items()})
+    print("Routing quality:", {k: round(v, 4) if isinstance(v, float) else v for k, v in rm.items()})
     imp = router.feature_importance()
-    print("特征重要性:", {k: round(v, 3) for k, v in imp.items()})
+    print("Feature importance:", {k: round(v, 3) for k, v in imp.items()})
 
     results = {}
     for name in ("none", "all", "router"):
@@ -40,7 +41,7 @@ def main():
             for i in range(len(test_idx))
         }
     paired = stats.summarize_paired(results)
-    print("配对比较表行数:", len(paired))
+    print("Paired comparison rows:", len(paired))
     print(paired.head(3).to_string(index=False))
 
     p1 = visualize.fig_feature_importance(imp)
@@ -49,7 +50,7 @@ def main():
         {"name": "B", "cost_ratio": 1.0, "recall": 0.5},
         {"name": "C", "cost_ratio": 0.4, "recall": 0.48},
     ])
-    print("图已生成:", os.path.basename(p1), os.path.basename(p2))
+    print("Figures written:", os.path.basename(p1), os.path.basename(p2))
     print("SMOKE TEST PASS")
 
 if __name__ == "__main__":

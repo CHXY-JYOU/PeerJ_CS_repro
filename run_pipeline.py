@@ -1,12 +1,16 @@
 # -*- coding: utf-8 -*-
-"""主入口：pilot / full 两档运行。
-用法：
-    python run_pipeline.py --mode pilot   # 100 对话（500 查询），验证管线
-    python run_pipeline.py --mode full    # 全量 1,013 对话（5,065 查询）
+"""Main entry point: pilot and full runs.
 
-流程：加载数据 → 计算五属性 → R0/R1/R2 检索 → 构造 Δ 标签 → 训练/评估路由 →
-      三系统对比 → 统计 → 表格与图。
-未跑实验前，本脚本输出全部以真实运行结果为准，不预置任何数字。
+Usage:
+    python run_pipeline.py --mode pilot   # 100 dialogues (500 queries), pipeline check
+    python run_pipeline.py --mode full    # full set, 1,013 dialogues (5,065 queries)
+
+Pipeline: load data -> compute the five features -> retrieve for R0/R1/R2 ->
+build the delta labels -> train and evaluate the router -> compare the three
+systems -> statistical tests -> tables and figures.
+
+Nothing is pre-seeded: every number printed or written by this script comes
+from the run itself.
 """
 
 
@@ -15,11 +19,12 @@ import json
 
 import os
 
+# Optional: load a GTE-Qwen2 embedding model through ModelScope instead of the
+# sentence-transformers path used by default.
 # from modelscope import AutoModel, AutoTokenizer
 # model_name = "Alibaba-NLP/gte-Qwen2-1.5B-instruct"
 # model = AutoModel.from_pretrained(model_name)
 # tokenizer = AutoTokenizer.from_pretrained(model_name)
-# print("魔搭加载完成")
 
 import sys
 
@@ -42,48 +47,53 @@ def main():
     parser.add_argument("--retriever", choices=["dense", "bm25"], default="dense")
     parser.add_argument("--router", choices=["rule", "lr", "xgb"], default=config.ROUTER_TYPE)
     parser.add_argument("--rewrite", action="store_true",
-                        help="先调用 LLM API 生成 R1/R2 改写缓存（结果存 outputs/rewrites.jsonl，可复用）")
-    parser.add_argument("--limit", type=int, default=0, help="仅跑前 N 段对话（调试用，0=按 mode 档位）")
+                        help="first call the LLM API to fill the R1/R2 rewrite cache "
+                             "(stored in outputs/rewrites.jsonl and reusable)")
+    parser.add_argument("--limit", type=int, default=0,
+                        help="only run the first N dialogues (debugging; 0 = use the mode preset)")
     args = parser.parse_args()
     mode = args.mode
-    print(f"=== 实验模式: {mode} | 检索器: {args.retriever} | 路由: {args.router} ===")
+    print(f"=== mode: {mode} | retriever: {args.retriever} | router: {args.router} ===")
 
-    # 1) 数据加载
+    # 1) Load data
     convs = load_convs(mode, args.limit)
     laws = attributes.load_law_library()
-    print(f"对话: {len(convs)} 段 | 法条: {len(laws)} 条")
+    print(f"Dialogues: {len(convs)} | provisions: {len(laws)}")
 
-    # 2) 检索器与属性计算
+    # 2) Retriever and feature computation
     retriever = retrieve.load_retriever(args.retriever, laws=laws)
     law_cats = attributes.build_law_categories(laws)
 
-    # 属性嵌入与检索器解耦：dense 检索器自带 embed；BM25 模式单独加载 bge 计算话题跳转
+    # Feature embeddings are decoupled from the retrieval backend: the dense
+    # retriever provides embed(); in BM25 mode a bge embedder is loaded
+    # separately to compute topic shift.
     if hasattr(retriever, "embed"):
         attr_retriever = retriever
     else:
-        print("[属性] BM25 模式：单独加载 bge 嵌入器计算话题跳转 ...")
+        print("[features] BM25 mode: loading a bge embedder separately for topic shift ...")
         attr_retriever = retrieve.load_retriever("dense", laws=laws)
 
     def embed_one(text):
         return attr_retriever.embed([text])[0]
 
-    print("计算查询属性（指代/省略/歧义/跳转/轮次）...")
+    print("Computing query features (coreference / ellipsis / ambiguity / shift / turn) ...")
     rows = attributes.compute_attributes(convs, embed_one, retriever, law_cats)
-    print(f"属性完成: {len(rows)} 条查询")
+    print(f"Features done: {len(rows)} queries")
 
-    # 3) R0/R1/R2 检索
-    # R0: 原查询；R1/R2: 改写查询（改写可先跑 rewrite_all 或加载缓存）
+    # 3) Retrieval for R0/R1/R2
+    # R0 uses the original query; R1/R2 use rewritten queries (run rewrite_all
+    # first, or rely on the shipped cache).
     if args.rewrite:
-        print("调用 LLM API 生成 R1/R2 改写缓存（仅未缓存项）...")
+        print("Calling the LLM API to fill the R1/R2 rewrite cache (uncached items only) ...")
         rewrite.rewrite_all(convs, strategies=("r1", "r2"))
-    print("加载改写结果（R1/R2；若缓存缺失将调用 API）...")
+    print("Loading rewrites (R1/R2; the API is called if the cache is incomplete) ...")
     cache = rewrite.load_cache()
     for s in ("r1", "r2"):
         n_cached = sum(1 for k in cache if k[2] == s)
-        print(f"  策略 {s}: 缓存 {n_cached} 条")
+        print(f"  strategy {s}: {n_cached} cached")
 
-    # 检索主循环
-    query_records = []  # 每条: {conv_id, turn, question, r0, r1, r2, attrs, retrieved_r0, retrieved_r1, retrieved_r2}
+    # Retrieval loop
+    query_records = []  # each: {conv_id, turn, question, r0, r1, r2, attrs, retrieved_r*}
     for row in rows:
         cid, turn, q = row["conv_id"], row["turn"], row["question"]
         r1 = cache.get((cid, turn, "r1"), q)
@@ -97,7 +107,7 @@ def main():
         }
         query_records.append(rec)
 
-    # 4) 检索指标与 Δ 标签
+    # 4) Retrieval metrics and delta labels
     relevant = evaluate.build_relevant_map(convs)
     per_query = {}
     for rec in query_records:
@@ -117,7 +127,7 @@ def main():
         }
         rec["delta_recall"] = per_query[key]["delta_recall"]
 
-    # 5) 路由：训练/测试
+    # 5) Router: train / test
     X, meta = [], []
     y = []
     for rec in query_records:
@@ -127,7 +137,7 @@ def main():
         y.append(1.0 if rec["delta_recall"] > 0 else 0.0)
     X, y = __import__("numpy").asarray(X, dtype="float32"), __import__("numpy").asarray(y, dtype="float32")
     train_idx, test_idx = routing.dialogue_split(meta, seed=config.SEED)
-    print(f"对话级划分: 训练 {len(train_idx)} 查询 / 测试 {len(test_idx)} 查询")
+    print(f"Dialogue-level split: {len(train_idx)} training queries / {len(test_idx)} test queries")
 
     router = routing.make_router(args.router)
     if isinstance(router, routing.LRRouter):
@@ -138,12 +148,12 @@ def main():
         pred = routing.apply_router(router, X[test_idx], [meta[i] for i in test_idx])
         proba = None
 
-    # 路由质量（测试集）
+    # Routing quality on the test set
     r_metrics = routing.router_metrics(y[test_idx], pred, proba)
-    print("路由质量:", json.dumps(r_metrics, ensure_ascii=False))
+    print("Routing quality:", json.dumps(r_metrics, ensure_ascii=False))
 
-    # 6) 三系统对比（测试集）
-    # Sys-None: 全走 R0；Sys-All: 全走 R2；Sys-Router: 按 pred 路由
+    # 6) Three-system comparison (test set)
+    # Sys-None: R0 everywhere; Sys-All: R2 everywhere; Sys-Router: route by pred.
     import numpy as np
     sys_metrics = {"none": [], "all": [], "router": []}
     for i, idx in enumerate(test_idx):
@@ -154,7 +164,7 @@ def main():
         routed = per_query[key]["r2"] if pred[i] == 1 else per_query[key]["r0"]
         sys_metrics["router"].append(routed)
 
-    # 用字典对齐（test_idx 顺序一致）
+    # Align by dictionary (test_idx order is shared).
     sys_results = {}
     for sname in ("none", "all", "router"):
         sys_results[sname] = {
@@ -162,13 +172,13 @@ def main():
             for i, m in enumerate(sys_metrics[sname])
         }
 
-    # 配对比较表
+    # Pairwise comparison table
     paired_df = stats.summarize_paired(sys_results)
-    print("\n=== 配对比较（Wilcoxon + FDR）===")
+    print("\n=== Pairwise comparison (Wilcoxon + FDR) ===")
     print(paired_df.to_string(index=False))
     stats.save_table(paired_df, "overall_comparison.csv")
 
-    # 策略汇总（全量查询：论文1 的 R0/R1/R2 主结果表）
+    # Strategy summary over all queries (the R0/R1/R2 main results table)
     strat_summary = {}
     for strat in ("r0", "r1", "r2"):
         recs = [per_query[k][strat] for k in per_query]
@@ -182,31 +192,31 @@ def main():
     strat_df = __import__("pandas").DataFrame(
         [{"strategy": s, **strat_summary[s]} for s in ("r0", "r1", "r2")])
     stats.save_table(strat_df, "strategy_summary.csv")
-    print("\n=== 策略汇总（全量查询）===")
+    print("\n=== Strategy summary (all queries) ===")
     print(strat_df.to_string(index=False))
 
-    # 7) 特征重要性（LR 版）
+    # 7) Feature importance (LR router)
     if isinstance(router, routing.LRRouter):
         imp = router.feature_importance()
         imp_df = __import__("pandas").DataFrame(
             [{"feature": k, "coef": v} for k, v in sorted(imp.items(), key=lambda kv: abs(kv[1]), reverse=True)])
         stats.save_table(imp_df, "feature_importance.csv")
         visualize.fig_feature_importance(imp)
-        print("\n特征重要性:", json.dumps(imp, ensure_ascii=False))
+        print("\nFeature importance:", json.dumps(imp, ensure_ascii=False))
 
-    # 8) 出图
+    # 8) Figures
     systems_plot = [
         {"name": "Sys-None", "cost_ratio": 0.0, "recall": _mean_recall(sys_results["none"])},
         {"name": "Sys-All", "cost_ratio": 1.0, "recall": _mean_recall(sys_results["all"])},
         {"name": "Sys-Router", "cost_ratio": float(r_metrics["trigger_rate"]), "recall": _mean_recall(sys_results["router"])},
     ]
     visualize.fig_cost_performance(systems_plot)
-    print("\n图已保存至 outputs/figures/")
+    print("\nFigures saved to outputs/figures/")
 
-    # 9) 结果摘要（不预置数字，全为真实输出）
-    print("\n=== 摘要 ===")
-    print(f"测试查询数: {len(test_idx)} | 触发率: {r_metrics['trigger_rate']:.3f}")
-    print("完成。表格在 outputs/tables/，图在 outputs/figures/。")
+    # 9) Run summary (all values come from this run)
+    print("\n=== Summary ===")
+    print(f"Test queries: {len(test_idx)} | trigger rate: {r_metrics['trigger_rate']:.3f}")
+    print("Done. Tables in outputs/tables/, figures in outputs/figures/.")
 
 
 def _mean_recall(metric_map):

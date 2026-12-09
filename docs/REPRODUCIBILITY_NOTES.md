@@ -49,7 +49,7 @@ The repository includes `rewrites.jsonl`, `generations.jsonl`, and `per_query_de
 `law_library.jsonl` has one JSON object per line:
 
 - `id`: integer article id
-- `name`: provision name, e.g. `《中华人民共和国民法典》第一条`
+- `name`: provision name, e.g. `《中华人民共和国民法典》第一条` (Civil Code of the People's Republic of China, Article 1)
 - `content`: provision text
 
 `src/attributes.py` normalizes `conversation`/`user` into `rounds`/`question`; downstream code uses the normalized structure.

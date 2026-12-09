@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
-"""检索器封装：GTE dense（sentence-transformers + faiss）与 BM25（bm25s）。
-LexRAG 原工具已实现；这里提供轻量复刻，也可直接调用 LexiT 的 RetrieverPipeline。"""
+"""Retriever wrappers: dense retrieval with BAAI/bge-large-zh-v1.5
+(sentence-transformers, optional faiss) and BM25 (self-contained Okapi
+implementation).
+
+The LexRAG toolkit provides its own retrievers; a light-weight reimplementation
+is used here so that the package runs without that dependency.
+"""
 import json
 import os
 import numpy as np
@@ -9,7 +14,7 @@ from . import config
 
 
 class DenseRetriever:
-    """BAAI/bge-large-zh-v1.5 嵌入 + 向量内积检索。"""
+    """BAAI/bge-large-zh-v1.5 embeddings with inner-product search."""
 
     def __init__(self, laws, embedder=None, law_vectors=None):
         self.laws = laws
@@ -22,25 +27,29 @@ class DenseRetriever:
         self._build_index()
 
     def id_to_name(self, id_):
-        """检索 id → 法条名（用于与专家标注比对）。"""
+        """Map a retrieved id back to the provision name (for comparison with
+        the expert annotations)."""
         return self.names[id_] if isinstance(id_, int) and 0 <= id_ < len(self.names) else str(id_)
 
     def _default_embedder(self):
         from sentence_transformers import SentenceTransformer
-        # 优先本地目录（ModelScope 已下载）；否则走 HF（尊重 HF_ENDPOINT 镜像）
-        # bge-large-zh-v1.5 无 remote code，trust_remote_code 仅为兼容旧注释保留（无害）
+        # Prefer the local directory populated by ModelScope; otherwise use the
+        # hub, respecting the HF_ENDPOINT mirror.
+        # bge-large-zh-v1.5 needs no remote code; trust_remote_code is kept only
+        # for backwards compatibility and is harmless.
         local = config.EMBED_MODEL_LOCAL_DIR
         if os.path.isdir(local):
-            print(f"[retrieve] 从本地加载嵌入模型: {local}")
+            print(f"[retrieve] Loading embedding model from local directory: {local}")
             return SentenceTransformer(local, trust_remote_code=True)
-        print(f"[retrieve] 从 HuggingFace 加载嵌入模型: {config.EMBED_MODEL}")
+        print(f"[retrieve] Loading embedding model from HuggingFace: {config.EMBED_MODEL}")
         return SentenceTransformer(config.EMBED_MODEL, trust_remote_code=True)
 
     def _build_index(self):
         if self.law_vectors is None:
             self.law_vectors = self._load_or_encode()
         self.law_vectors = np.asarray(self.law_vectors, dtype="float32")
-        # faiss 在 Python 3.14 无 wheel；用 numpy 暴力内积检索兜底（17k×1536 毫秒级）
+        # faiss has no wheel for Python 3.14, so a numpy inner-product search is
+        # used as a fallback (17k x 1536 takes milliseconds).
         try:
             import faiss
             self.index = faiss.IndexFlatIP(self.law_vectors.shape[1])
@@ -51,22 +60,23 @@ class DenseRetriever:
             self._use_faiss = False
 
     def _load_or_encode(self):
-        """法条向量缓存：首次编码后存 npy，后续秒级加载（CPU 编码 17k 条需 30-60 分钟）。"""
+        """Provision-vector cache: encoded once and stored as .npy, then loaded
+        in seconds (encoding 17k provisions on CPU takes 30-60 minutes)."""
         cache_dir = os.path.join(config.PROJECT_ROOT, "cache")
         os.makedirs(cache_dir, exist_ok=True)
         cache_path = os.path.join(cache_dir, "law_vectors_dense.npy")
         if os.path.exists(cache_path):
             cached = np.load(cache_path)
             if cached.shape[0] == len(self.texts) and cached.shape[1] == self.embedder.get_sentence_embedding_dimension():
-                print(f"[retrieve] 加载法条向量缓存: {cache_path} ({cached.shape[0]} 条)")
+                print(f"[retrieve] Loading cached provision vectors: {cache_path} ({cached.shape[0]} rows)")
                 return cached
-            print(f"[retrieve] 缓存维度不匹配（{cached.shape}），重新编码")
-        print(f"[retrieve] 编码 {len(self.texts)} 条法条（CPU 约 30-60 分钟，仅首次）...")
+            print(f"[retrieve] Cached shape mismatch ({cached.shape}); re-encoding")
+        print(f"[retrieve] Encoding {len(self.texts)} provisions (about 30-60 min on CPU, first run only) ...")
         vecs = self.embedder.encode(self.texts, normalize_embeddings=True,
                                     batch_size=64, show_progress_bar=True)
         vecs = np.asarray(vecs, dtype="float32")
         np.save(cache_path, vecs)
-        print(f"[retrieve] 法条向量已缓存: {cache_path}")
+        print(f"[retrieve] Provision vectors cached: {cache_path}")
         return vecs
 
     def search(self, query, k=config.TOP_K):
@@ -79,12 +89,13 @@ class DenseRetriever:
         return [self.ids[i] for i in idx]
 
     def embed(self, texts):
-        """对外暴露：返回向量（用于话题跳转属性）。"""
+        """Public helper returning embeddings (used for the topic-shift feature)."""
         return np.asarray(self.embedder.encode(list(texts), normalize_embeddings=True), dtype="float32")
 
 
 class BM25Retriever:
-    """BM25 稀疏检索（内置轻量 okapi 实现，避免 bm25s 在 Python 3.14 无 wheel）。"""
+    """Lexical BM25 retrieval (self-contained Okapi implementation, used
+    because bm25s has no wheel for Python 3.14)."""
 
     K1 = 1.5
     B = 0.75
@@ -105,7 +116,8 @@ class BM25Retriever:
         self._build_index()
 
     def id_to_name(self, id_):
-        """检索 id → 法条名（用于与专家标注比对）。"""
+        """Map a retrieved id back to the provision name (for comparison with
+        the expert annotations)."""
         return self.names[id_] if isinstance(id_, int) and 0 <= id_ < len(self.names) else str(id_)
 
     def _build_index(self):
@@ -113,14 +125,15 @@ class BM25Retriever:
         self.N = len(self.corpus_tokens)
         self.dl = [len(d) for d in self.corpus_tokens]
         self.avgdl = sum(self.dl) / max(self.N, 1)
-        # 文档频率 + 倒排索引（只遍历含词的文档）
+        # Document frequency and an inverted index (only documents containing
+        # the term are visited at query time).
         df, postings = {}, {}
         for i, doc in enumerate(self.corpus_tokens):
             for w in set(doc):
                 df[w] = df.get(w, 0) + 1
                 postings.setdefault(w, []).append(i)
         self.df, self.postings = df, postings
-        # 预存每文档词频
+        # Pre-compute term frequencies for each document.
         self.tf = [self._count(doc) for doc in self.corpus_tokens]
 
     @staticmethod
@@ -152,7 +165,7 @@ class BM25Retriever:
 
 
 def load_retriever(kind="dense", laws=None):
-    """工厂：kind ∈ {"dense", "bm25"}。"""
+    """Factory: kind is one of {"dense", "bm25"}."""
     if laws is None:
         with open(config.LAW_LIBRARY_PATH, "r", encoding="utf-8") as f:
             laws = [json.loads(line) for line in f if line.strip()]

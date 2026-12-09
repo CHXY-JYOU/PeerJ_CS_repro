@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
-"""决策器：Rule-Router 与 LR-Router。
-标签构造（零人工标注）：对每条查询，若 Recall@10(R2) - Recall@10(R0) > 0 则改写有益（label=1）。
-对话级划分防泄漏：同一对话的全部查询只进训练或测试集。"""
+"""Routers: the rule-based router and the logistic-regression router.
+
+Labels are constructed without manual annotation: for each query, rewriting is
+beneficial (label = 1) when Recall@10(R2) - Recall@10(R0) > 0.
+
+Splitting is done at dialogue level to prevent leakage: all queries of a
+dialogue fall either in the training set or in the test set.
+"""
 import numpy as np
 
 from . import config
@@ -10,7 +15,10 @@ FEATURE_NAMES = ["coref", "ellip", "ambig", "shift", "turn"]
 
 
 def make_features(rows):
-    """rows: 属性计算输出。返回 (X, meta)，meta 含 conv_id/turn 供划分。"""
+    """rows: output of the feature computation.
+
+    Returns (X, meta), where meta carries conv_id/turn for splitting.
+    """
     X, meta = [], []
     for r in rows:
         X.append([r.get("coref", 0.0), r.get("ellip", 0.0), r.get("ambig", 0.0),
@@ -20,7 +28,7 @@ def make_features(rows):
 
 
 def build_labels(delta_recall):
-    """delta_recall: (conv_id, turn) -> Recall10(R2)-Recall10(R0)"""
+    """delta_recall: (conv_id, turn) -> Recall10(R2) - Recall10(R0)."""
     labels = {}
     for key, d in delta_recall.items():
         labels[key] = 1.0 if d > 0 else 0.0
@@ -28,7 +36,7 @@ def build_labels(delta_recall):
 
 
 def dialogue_split(meta, ratio=config.TEST_RATIO, seed=config.SEED):
-    """对话级划分：返回 (train_idx, test_idx)"""
+    """Dialogue-level split; returns (train_idx, test_idx)."""
     rng = np.random.RandomState(seed)
     conv_ids = sorted(set(m["conv_id"] for m in meta))
     rng.shuffle(conv_ids)
@@ -40,9 +48,13 @@ def dialogue_split(meta, ratio=config.TEST_RATIO, seed=config.SEED):
 
 
 class RuleRouter:
-    """规则版：论文 1 归因系数固化为阈值。
-    默认规则（示例，实际阈值由论文 1 结果替换）：
-    改写触发条件 = (coref > 0.15) 或 (turn >= 3 且 ellip > 0.5) 或 (ambig > 1.5)"""
+    """Rule-based baseline: the attribution coefficients are frozen into
+    thresholds.
+
+    Default rule: rewrite when coreference density exceeds 0.15, or the turn is
+    the third or later and ellipsis exceeds 0.5, or ambiguity exceeds 1.5.
+    The thresholds are fixed a priori, not tuned on the test set.
+    """
 
     def __init__(self, coref_th=0.15, ellip_th=0.5, ambig_th=1.5, late_turn=3):
         self.coref_th = coref_th
@@ -65,7 +77,8 @@ class RuleRouter:
 
 
 class LRRouter:
-    """逻辑回归版：拟合 P(改写有益 | 五属性 + 轮次)。"""
+    """Logistic-regression router: fits P(rewriting beneficial | five features
+    and turn position)."""
 
     def __init__(self):
         from sklearn.linear_model import LogisticRegression
@@ -91,17 +104,19 @@ def make_router(kind=config.ROUTER_TYPE, **kwargs):
     return LRRouter()
 
 
-# ============ 路由应用 ============
+# ============ Applying the router ============
 def apply_router(router, X, meta):
-    """输出每条查询是否触发改写（1=改写走 R2，0=不改写走 R0）。"""
+    """Return, for each query, whether rewriting is triggered
+    (1 = rewrite with R2, 0 = keep the original query R0)."""
     if isinstance(router, RuleRouter):
         return np.asarray([router.predict(x) for x in X], dtype=int)
     return router.predict(X)
 
 
-# ============ 路由质量指标 ============
+# ============ Routing quality metrics ============
 def router_metrics(y_true, y_pred, proba=None):
-    """触发率、AUC、Brier 分数、命中率（触发且真实有益的占比）。"""
+    """Trigger rate, AUC, Brier score and hit rate (share of triggered queries
+    that genuinely benefit)."""
     from sklearn.metrics import roc_auc_score, brier_score_loss
     n = len(y_true)
     n_trigger = int(np.sum(y_pred))

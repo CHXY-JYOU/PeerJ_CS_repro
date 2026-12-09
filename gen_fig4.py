@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
-"""生成端指标对比图（Fig. 2/4）：读取 outputs/tables/gen_summary.csv，避免硬编码数字。
+"""Generation-side metric comparison plot (Fig. 2 / Fig. 4).
 
-用法：
+Reads outputs/tables/gen_summary.csv so that no numbers are hard-coded.
+
+Usage:
     python gen_fig4.py
-输出：
+Output:
     outputs/figures/generation_metrics.png
 """
 import csv
@@ -17,7 +19,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 SUMMARY = os.path.join(PROJECT_ROOT, "outputs", "tables", "gen_summary.csv")
 OUT = os.path.join(PROJECT_ROOT, "outputs", "figures", "generation_metrics.png")
 
-plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "sans-serif"]
+plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Arial Unicode MS", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
 metrics = ["rouge_l", "bleu", "bertscore", "kw_acc"]
@@ -53,4 +55,4 @@ fig.suptitle("Generation quality by rewriting strategy (qwen-plus, test set N = 
 plt.tight_layout()
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 plt.savefig(OUT, dpi=150, bbox_inches="tight")
-print(f"图已保存: {OUT}")
+print(f"Figure saved: {OUT}")

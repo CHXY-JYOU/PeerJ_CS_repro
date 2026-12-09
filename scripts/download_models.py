@@ -1,14 +1,16 @@
 # -*- coding: utf-8 -*-
-"""下载本文使用的嵌入模型 BAAI/bge-large-zh-v1.5 到 models/。
+"""Download the embedding model used in this study, BAAI/bge-large-zh-v1.5,
+into models/.
 
-用法（推荐 ModelScope，国内直连）：
+Usage (ModelScope recommended; direct access from mainland China):
     python scripts/download_models.py --source modelscope
-备选（HuggingFace 镜像）：
+Alternative (HuggingFace mirror):
     set HF_ENDPOINT=https://hf-mirror.com
     python scripts/download_models.py --source hf
 
-模型约 1.3 GB；下载后 src/retrieve.py 会自动优先加载本地目录。
-不要把这个目录提交到 GitHub。
+The model is about 1.3 GB; once downloaded, src/retrieve.py loads the local
+directory automatically in preference to the online hub.
+Do not commit this directory to GitHub.
 """
 import argparse
 import os
@@ -26,12 +28,12 @@ def via_modelscope():
     try:
         from modelscope import snapshot_download
     except ImportError:
-        print("未安装 modelscope，请先执行: python -m pip install modelscope")
+        print("modelscope is not installed; run: python -m pip install modelscope")
         sys.exit(1)
-    print(f"[ModelScope] 下载 {MS_ID} -> {LOCAL_DIR}（约 1.3 GB）")
+    print(f"[ModelScope] Downloading {MS_ID} -> {LOCAL_DIR} (about 1.3 GB)")
     os.makedirs(os.path.dirname(LOCAL_DIR), exist_ok=True)
     path = snapshot_download(MS_ID, local_dir=LOCAL_DIR)
-    print(f"完成。模型位于: {path}")
+    print(f"Done. Model stored at: {path}")
     return path
 
 
@@ -39,13 +41,13 @@ def via_hf():
     try:
         from huggingface_hub import snapshot_download
     except ImportError:
-        print("未安装 huggingface_hub，请先执行: python -m pip install huggingface_hub")
+        print("huggingface_hub is not installed; run: python -m pip install huggingface_hub")
         sys.exit(1)
     endpoint = os.environ.get("HF_ENDPOINT", "https://huggingface.co")
-    print(f"[HF] 端点: {endpoint} | 下载 {HF_ID} -> {LOCAL_DIR}")
+    print(f"[HF] Endpoint: {endpoint} | downloading {HF_ID} -> {LOCAL_DIR}")
     os.makedirs(os.path.dirname(LOCAL_DIR), exist_ok=True)
     path = snapshot_download(HF_ID, local_dir=LOCAL_DIR)
-    print(f"完成。模型位于: {path}")
+    print(f"Done. Model stored at: {path}")
     return path
 
 

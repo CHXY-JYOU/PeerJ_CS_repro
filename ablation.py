@@ -1,12 +1,18 @@
 # -*- coding: utf-8 -*-
-"""特征消融与无信息基线（安全模式，v2）：
-1) 离线复算 dense（法条向量缓存 + rewrites.jsonl + 本地 bge），严格复现权威数字；
-   每查询结果缓存到 cache/per_query_dense.npz，重跑免检索。
-2) 复现校验不通过 -> 中止且不写任何表格；通过 -> 输出：
-   - 三系统测试集真值（Sys-None / Sys-All / Sys-Router 的 Recall@10 与 nDCG@10）
-   - 全特征 LR 基线 + leave-one-out 特征消融
-   - 规则路由对照 + 随机触发对照（同触发率解析期望 + 100 次重采样）
-输出: outputs/tables/ablation.csv, ablation_random.csv, ablation_systems.csv
+"""Feature ablation and uninformative baselines (safe mode, v2).
+
+1) Recompute dense retrieval offline (cached provision vectors, rewrites.jsonl
+   and the local bge model) to reproduce the reference numbers exactly; the
+   per-query result is cached to cache/per_query_dense.npz so that reruns need
+   no retrieval.
+2) If the reproduction check fails, the script aborts without writing any
+   table. If it passes, it writes:
+   - three-system test-set ground truth (Recall@10 and nDCG@10 for Sys-None,
+     Sys-All and Sys-Router);
+   - the full-feature LR baseline plus leave-one-out feature ablation;
+   - the rule-based routing control and the random-trigger control (analytic
+     expectation at the same trigger rate plus 100 resamples).
+Output: outputs/tables/ablation.csv, ablation_random.csv, ablation_systems.csv
 """
 import json
 import os
@@ -23,27 +29,27 @@ FALLBACK_NPZ = os.path.join(config.PROJECT_ROOT, "data", "processed", "per_query
 
 
 def load_or_compute():
-    """返回 (keys, attrs, r0, r2, delta, r0_ndcg, r2_ndcg, r0_ids, r2_ids)。"""
+    """Return (keys, attrs, r0, r2, delta, r0_ndcg, r2_ndcg, r0_ids, r2_ids)."""
     path = CACHE_NPZ if os.path.exists(CACHE_NPZ) else FALLBACK_NPZ
     if os.path.exists(path):
         z = np.load(path, allow_pickle=False)
         keys = [(int(a), int(b)) for a, b in zip(z["conv_id"], z["turn"])]
-        print(f"== 加载每查询缓存: {path} ({len(keys)} 条) ==", flush=True)
+        print(f"== Loading per-query cache: {path} ({len(keys)} rows) ==", flush=True)
         return (keys, z["attrs"], z["r0"], z["r2"], z["delta"],
                 z["r0_ndcg"], z["r2_ndcg"], z["r0_ids"], z["r2_ids"])
 
-    print("== 加载数据 ==", flush=True)
+    print("== Loading data ==", flush=True)
     convs = attributes.load_dataset()
     laws = attributes.load_law_library()
-    print(f"对话 {len(convs)} 段 | 法条 {len(laws)} 条", flush=True)
+    print(f"Dialogues: {len(convs)} | provisions: {len(laws)}", flush=True)
     retriever = retrieve.load_retriever("dense", laws=laws)
     law_cats = attributes.build_law_categories(laws)
-    print("== 计算属性 ==", flush=True)
+    print("== Computing features ==", flush=True)
     rows = attributes.compute_attributes(convs, lambda t: retriever.embed([t])[0], retriever, law_cats)
     cache = rewrite.load_cache()
     relevant = evaluate.build_relevant_map(convs)
 
-    print("== R0/R2 检索 ==", flush=True)
+    print("== R0/R2 retrieval ==", flush=True)
     keys, attrs_list, r0_list, r2_list, d_list = [], [], [], [], []
     r0n, r2n, r0ids, r2ids = [], [], [], []
     for row in rows:
@@ -73,7 +79,7 @@ def load_or_compute():
              r2_ndcg=np.asarray(r2n, dtype="float32"),
              r0_ids=np.asarray(r0ids, dtype="int32"),
              r2_ids=np.asarray(r2ids, dtype="int32"))
-    print(f"== 每查询缓存已保存: {CACHE_NPZ} ==", flush=True)
+    print(f"== Per-query cache saved: {CACHE_NPZ} ==", flush=True)
     return (keys, np.asarray(attrs_list, dtype="float32"),
             np.asarray(r0_list, dtype="float32"), np.asarray(r2_list, dtype="float32"),
             np.asarray(d_list, dtype="float32"), np.asarray(r0n, dtype="float32"),
@@ -91,23 +97,23 @@ X = np.asarray(attrs, dtype="float32")
 y = np.asarray([1.0 if d > 0 else 0.0 for d in delta_all], dtype="float32")
 meta = [{"conv_id": k[0], "turn": k[1]} for k in keys]
 train_idx, test_idx = routing.dialogue_split(meta, seed=config.SEED)
-print(f"训练 {len(train_idx)} / 测试 {len(test_idx)}", flush=True)
+print(f"Train {len(train_idx)} / test {len(test_idx)}", flush=True)
 
-# ---------- 复现校验（不通过则中止） ----------
+# ---------- Reproduction check (abort on failure) ----------
 mean_r0, mean_r2 = float(r0_all.mean()), float(r2_all.mean())
-print(f"复现校验: R0 {mean_r0:.5f} (期望0.29875) | R2 {mean_r2:.5f} (期望0.35049) | test {len(test_idx)}", flush=True)
+print(f"Reproduction check: R0 {mean_r0:.5f} (expected 0.29875) | R2 {mean_r2:.5f} (expected 0.35049) | test {len(test_idx)}", flush=True)
 if not (abs(mean_r0 - 0.298747) < 0.001 and abs(mean_r2 - 0.350488) < 0.001 and len(test_idx) == 1010):
-    print("!! 复现失败：与权威表不一致，中止，不产出任何消融表格", flush=True)
+    print("!! Reproduction failed: values differ from the reference tables; aborting without writing any ablation table", flush=True)
     sys.exit(1)
 
-# ---------- 三系统（测试集）真值 ----------
+# ---------- Three systems: test-set ground truth ----------
 sys_none_r, sys_all_r = float(r0_all[test_idx].mean()), float(r2_all[test_idx].mean())
 sys_none_n, sys_all_n = float(r0_ndcg[test_idx].mean()), float(r2_ndcg[test_idx].mean())
-print(f"[三系统-测试集] Sys-None Recall@10 {sys_none_r:.4f} / nDCG {sys_none_n:.4f}", flush=True)
-print(f"[三系统-测试集] Sys-All  Recall@10 {sys_all_r:.4f} / nDCG {sys_all_n:.4f}", flush=True)
+print(f"[three systems, test set] Sys-None Recall@10 {sys_none_r:.4f} / nDCG {sys_none_n:.4f}", flush=True)
+print(f"[three systems, test set] Sys-All  Recall@10 {sys_all_r:.4f} / nDCG {sys_all_n:.4f}", flush=True)
 
 
-# ---------- 通用路由评估 ----------
+# ---------- Generic router evaluation ----------
 def evaluate_router(proba, threshold=0.5):
     pred = (proba >= threshold).astype(int)
     yt = y[test_idx]
@@ -145,7 +151,7 @@ def fit_lr(feat_cols):
     return proba, coef
 
 
-print("== 全特征 LR（复现校验）==", flush=True)
+print("== Full-feature LR (reproduction check) ==", flush=True)
 proba_full, coef_full = fit_lr(list(range(5)))
 m_full = evaluate_router(proba_full)
 print(json.dumps({"trigger": round(m_full["trigger"], 4), "auc": round(m_full["auc"], 4),
@@ -153,11 +159,11 @@ print(json.dumps({"trigger": round(m_full["trigger"], 4), "auc": round(m_full["a
                   "p_vs_all": round(m_full["p_vs_all"], 4)}, ensure_ascii=False), flush=True)
 print("coef:", {k: round(v, 4) for k, v in coef_full.items()}, flush=True)
 if not (abs(m_full["trigger"] - 0.474) < 0.02 and abs(m_full["auc"] - 0.630) < 0.02):
-    print("!! 全特征 LR 复现失败，中止", flush=True)
+    print("!! Full-feature LR reproduction failed; aborting", flush=True)
     sys.exit(1)
 
-# ---------- 特征消融（leave-one-out） ----------
-print("== 特征消融 ==", flush=True)
+# ---------- Feature ablation (leave-one-out) ----------
+print("== Feature ablation ==", flush=True)
 ablation_rows = []
 full_auc = m_full["auc"]
 for drop in ["none", "shift", "coref", "ambig", "ellip", "turn"]:
@@ -188,7 +194,7 @@ import pandas as pd
 ablation_df = pd.DataFrame(ablation_rows)
 stats.save_table(ablation_df, "ablation.csv")
 
-# ---------- 三系统测试集表 ----------
+# ---------- Three-system test-set table ----------
 routed_full = np.where((proba_full >= 0.5).astype(int) == 1, r2_all[test_idx], r0_all[test_idx])
 routed_full_ndcg = np.where((proba_full >= 0.5).astype(int) == 1, r2_ndcg[test_idx], r0_ndcg[test_idx])
 sys_df = pd.DataFrame([
@@ -200,8 +206,8 @@ sys_df = pd.DataFrame([
 stats.save_table(sys_df, "ablation_systems.csv")
 print(sys_df.to_string(index=False), flush=True)
 
-# ---------- 规则路由对照 ----------
-print("== 规则路由对照 ==", flush=True)
+# ---------- Rule-based routing control ----------
+print("== Rule-based routing control ==", flush=True)
 rule = routing.RuleRouter()
 pred_rule = np.asarray([rule.predict(x) for x in X[test_idx]], dtype=int)
 yt = y[test_idx]
@@ -216,12 +222,13 @@ rule_res = {
 }
 print("rule:", rule_res, flush=True)
 if not (abs(rule_res["trigger"] - 0.695) < 0.02 and abs(rule_res["p_vs_all"] - 0.379) < 0.02):
-    print("!! 规则路由未复现权威（69.5%/0.379），请检查 RuleRouter 阈值", flush=True)
+    print("!! Rule-based routing did not reproduce the reference values (69.5% / 0.379); check the RuleRouter thresholds", flush=True)
 
-# ---------- 随机触发对照（保持全特征 LR 触发率 47.4%） ----------
-# 语义：路由器触发率相同（47.4%），但"选哪些查询触发"无信息（随机抽取），
-# 未触发查询一律使用 R0，触发查询使用 R2 —— 与 LR 路由器的触发机制一致。
-print("== 随机触发对照 ==", flush=True)
+# ---------- Random-trigger control at the full-feature LR trigger rate (47.4%) ----------
+# Semantics: the trigger rate matches the LR router (47.4%) but the choice of
+# which queries trigger carries no information (random selection); untriggered
+# queries use R0 and triggered queries use R2, exactly as with the LR router.
+print("== Random-trigger control ==", flush=True)
 n_test = len(test_idx)
 k_trigger = int(round(m_full["trigger"] * n_test))
 p_sel = k_trigger / n_test
@@ -252,6 +259,6 @@ random_rows = pd.DataFrame([
 ])
 stats.save_table(random_rows, "ablation_random.csv")
 
-print("\n==== 完成 ====", flush=True)
+print("\n==== Done ====", flush=True)
 print(ablation_df.to_string(index=False), flush=True)
 print(random_rows.to_string(index=False), flush=True)

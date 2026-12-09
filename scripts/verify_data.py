@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""校验 LexRAG 数据完整性：对话数、查询数、字段、法条数与重复 id。
+"""Validate LexRAG data integrity: dialogue count, query count, required
+fields, provision count and duplicate identifiers.
 
-用法：
+Usage:
     python scripts/verify_data.py
 
-退出码：0 = 通过；1 = 数据缺失或关键字段缺失；2 = 计数与论文口径不一致（仅警告）。
+Exit codes: 0 = passed; 1 = data missing or required fields absent;
+2 = counts differ from the manuscript (warning only).
 """
 import json
 import os
@@ -23,8 +25,8 @@ EXPECTED_LAWS = {17229}
 
 def main():
     if not DATASET.exists() or not LAWS.exists():
-        print(f"缺少数据文件：{DATASET} 或 {LAWS}")
-        print("先运行：python scripts/download_lexrag.py")
+        print(f"Missing data files: {DATASET} or {LAWS}")
+        print("Run first: python scripts/download_lexrag.py")
         return 1
 
     with open(DATASET, "r", encoding="utf-8") as f:
@@ -50,31 +52,31 @@ def main():
                 laws.append(json.loads(line))
             except json.JSONDecodeError:
                 bad_laws += 1
-                print(f"第 {i} 行不是合法 JSON")
+                print(f"Line {i} is not valid JSON")
 
     law_ids = {law.get("id") for law in laws}
-    print(f"对话数: {len(convs)}（期望 {EXPECTED_DIALOGUES}）")
-    print(f"查询数: {n_queries}（期望 {EXPECTED_QUERIES}）")
-    print(f"法条数: {len(laws)}（投稿口径 17,229；上游 README 写 17,228）")
-    print(f"法条唯一 id: {len(law_ids)}")
-    print(f"缺 user/question 的轮次: {bad_rounds}")
-    print(f"非法 JSON 法条行: {bad_laws}")
+    print(f"Dialogues: {len(convs)} (expected {EXPECTED_DIALOGUES})")
+    print(f"Queries: {n_queries} (expected {EXPECTED_QUERIES})")
+    print(f"Provisions: {len(laws)} (manuscript: 17,229; upstream README: 17,228)")
+    print(f"Unique provision ids: {len(law_ids)}")
+    print(f"Turns without user/question: {bad_rounds}")
+    print(f"Invalid JSON provision lines: {bad_laws}")
 
     ok = True
     if len(convs) != EXPECTED_DIALOGUES or n_queries != EXPECTED_QUERIES:
-        print("计数与论文不一致，请检查数据版本。")
+        print("Counts differ from the manuscript; check the data version.")
         ok = False
     if bad_rounds or bad_laws:
-        print("存在字段缺失或非法行，不能直接用于复现。")
+        print("Missing fields or invalid lines found; data are not reproducible as-is.")
         ok = False
     if len(laws) not in EXPECTED_LAWS:
-        print("法条数与论文口径不一致，需要统一后再投稿。")
+        print("Provision count differs from the manuscript; reconcile before submitting.")
         ok = False
     if len(law_ids) != len(laws):
-        print("法条 id 存在重复，检索结果可能不可复现。")
+        print("Duplicate provision ids; retrieval results may not be reproducible.")
         ok = False
 
-    print("\n结论:", "通过" if ok else "未通过")
+    print("\nResult:", "PASSED" if ok else "FAILED")
     return 0 if ok else 2
 
 

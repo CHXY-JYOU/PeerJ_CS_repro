@@ -1,5 +1,15 @@
 # -*- coding: utf-8 -*-
-"""改写策略 R0/R1/R2。R0 直用原查询；R1 通用改写；R2 法律领域化改写。"""
+"""Rewriting strategies R0 / R1 / R2.
+
+R0 uses the original query unchanged, R1 applies generic conversational
+rewriting, and R2 applies legal-domain rewriting.
+
+Language note: the prompt templates and the history formatting strings below
+are Chinese by design. The benchmark queries and the legal corpus are Chinese,
+and the rewrites must stay in the language of the data; translating the
+templates would change the task. English glosses are given in the comments
+above each template so that reviewers can follow them.
+"""
 import json
 import os
 import threading
@@ -8,15 +18,22 @@ from openai import OpenAI
 
 from . import config
 
-# 复用缓存的改写结果，避免重复调用 API 产生费用
+# Reuse cached rewrites to avoid repeated billable API calls.
 _CACHE_FILE = os.environ.get(
     "REWRITE_CACHE", os.path.join(config.RESULTS_DIR, "rewrites.jsonl")
 )
-# 仓库自带的已运行结果（只读回退；没有 API 时可复现表格）
+# Pre-computed rewrites shipped with the package (read-only fallback, so that
+# all tables can be reproduced without API access).
 _FALLBACK_CACHE = os.path.join(config.PROJECT_ROOT, "data", "processed", "rewrites.jsonl")
 
 
-# ============ 提示词 ============
+# ============ Prompts ============
+# R1 (generic): "Task: you rewrite conversational queries. Given the dialogue
+# history and the current question, produce a standalone query that a search
+# engine can use. Requirements: (1) resolve pronouns and elided content so the
+# query is understandable out of context; (2) keep all key information of the
+# original question (time, amount, parties, action); (3) output only the
+# rewritten query, with no explanation."
 R1_PROMPT = """【任务】你是对话查询改写助手。根据对话历史，将用户当前的问题改写为一条独立、完整、可被搜索引擎检索的查询。
 
 【对话历史】
@@ -30,6 +47,12 @@ R1_PROMPT = """【任务】你是对话查询改写助手。根据对话历史�
 2. 保留原问题的全部关键信息（时间、金额、主体、行为）；
 3. 只输出改写后的查询，不要输出任何解释。"""
 
+# R2 (legal-domain): same task, with two additional requirements — normalise
+# colloquial statute names to their official full titles (for example
+# "labour law" -> "Labour Law of the People's Republic of China"), and map
+# everyday wording onto legal terminology (for example "I was fired" ->
+# "the employer unilaterally terminates the labour contract"), while
+# preserving all legally relevant elements verbatim.
 R2_PROMPT = """【任务】你是法律咨询查询改写助手。根据对话历史，将用户当前的问题改写为一条独立、完整、可被法律条文检索系统使用的查询。
 
 【对话历史】
@@ -46,9 +69,13 @@ R2_PROMPT = """【任务】你是法律咨询查询改写助手。根据对话�
 5. 只输出改写后的查询，不要输出任何解释。"""
 
 
-# ============ 历史拼接 ============
+# ============ History formatting ============
 def build_history(rounds, cur_t):
-    """拼接第 cur_t 轮之前的对话历史（1-indexed）。"""
+    """Concatenate the dialogue history before turn cur_t (1-indexed).
+
+    Speaker labels are Chinese ("user:" / "assistant:") because the prompt and
+    the data are Chinese.
+    """
     lines = []
     for idx, rnd in enumerate(rounds[: cur_t - 1], start=1):
         q = rnd.get("question", "")
@@ -59,7 +86,7 @@ def build_history(rounds, cur_t):
     return "\n".join(lines)
 
 
-# ============ 改写调用 ============
+# ============ Rewriting call ============
 def call_rewrite(question, history, strategy):
     if strategy == "r0":
         return question
@@ -77,7 +104,7 @@ def call_rewrite(question, history, strategy):
     return resp.choices[0].message.content.strip()
 
 
-# ============ 缓存读写 ============
+# ============ Cache I/O ============
 def load_cache():
     cache = {}
     paths = [_CACHE_FILE, _FALLBACK_CACHE]
@@ -101,7 +128,7 @@ def save_cache(cache):
             f.write(json.dumps({"conv_id": cid, "turn": turn, "strategy": strategy, "rewritten": text}, ensure_ascii=False) + "\n")
 
 
-# ============ 批量改写 ============
+# ============ Batch rewriting ============
 _lock = threading.Lock()
 
 
@@ -111,13 +138,17 @@ def _rewrite_one(args):
         rewritten = call_rewrite(q, history, s)
         return (cid, t, s, rewritten, None)
     except Exception as e:
-        return (cid, t, s, None, e)  # 失败不入缓存：重跑时会自动重试
+        return (cid, t, s, None, e)  # Failures are not cached, so a rerun retries them.
 
 
 def rewrite_all(convs, strategies=("r1", "r2")):
-    """对全部查询生成各策略改写。返回 dict[(conv_id, turn, strategy)] -> rewritten。
-    R0 不改写，调用处直接使用原查询，不在此生成。并发调用 API 以缩短耗时（默认 8 线程）。
-    失败项不写入缓存（写 None），重跑时自动补齐。"""
+    """Rewrite every query under each strategy.
+
+    Returns dict[(conv_id, turn, strategy)] -> rewritten text. R0 performs no
+    rewriting, so the original query is used directly at the call site and is
+    not generated here. API calls run concurrently (8 threads by default).
+    Failed items are not written to the cache, so a rerun fills them in.
+    """
     cache = load_cache()
     pending = []
     for conv in convs:
@@ -132,23 +163,23 @@ def rewrite_all(convs, strategies=("r1", "r2")):
                 if (cid, t, s) not in cache:
                     pending.append((cid, t, s, q, history))
     if not pending:
-        print("[rewrite] 无待改写项（全部已缓存）")
+        print("[rewrite] Nothing to rewrite (everything is cached)")
         return cache
-    print(f"[rewrite] 待改写 {len(pending)} 项，并发 {config.REWRITE_CONCURRENCY} ...")
+    print(f"[rewrite] {len(pending)} items to rewrite, concurrency {config.REWRITE_CONCURRENCY} ...")
     done = 0
     with ThreadPoolExecutor(max_workers=config.REWRITE_CONCURRENCY) as ex:
         futures = [ex.submit(_rewrite_one, p) for p in pending]
         for fut in as_completed(futures):
             cid, t, s, rewritten, err = fut.result()
             if err:
-                print(f"[rewrite] 失败 conv={cid} turn={t} {s}: {err}")
+                print(f"[rewrite] Failed conv={cid} turn={t} {s}: {err}")
             else:
                 with _lock:
                     cache[(cid, t, s)] = rewritten
             done += 1
             if done % 20 == 0:
-                save_cache(cache)  # 增量保存：崩溃最多丢 20 条
-                print(f"[rewrite] 进度 {done}/{len(pending)}（缓存 {len(cache)} 条）")
+                save_cache(cache)  # Incremental save: at most 20 items lost on a crash.
+                print(f"[rewrite] Progress {done}/{len(pending)} (cached: {len(cache)})")
     save_cache(cache)
-    print(f"[rewrite] 完成，共 {len(cache)} 条缓存（失败项已跳过，重跑可补齐）")
+    print(f"[rewrite] Done, {len(cache)} cached items (failed items skipped; a rerun fills them in)")
     return cache

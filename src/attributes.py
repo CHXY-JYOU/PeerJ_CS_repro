@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""数据加载与五属性计算：指代密度 / 省略程度 / 歧义度 / 话题跳转 / 轮次位置。全自动，零人工标注。"""
+"""Data loading and computation of the five attribution features:
+coreference density, ellipsis degree, ambiguity, topic shift and turn
+position. Fully automatic, with no manual annotation.
+"""
 import json
 import math
 import numpy as np
@@ -8,14 +11,18 @@ import jieba
 from . import config
 
 
-# ============ 数据加载 ============
+# ============ Data loading ============
 def load_dataset(path=config.DATASET_PATH):
-    """返回对话列表。统一结构：{id, rounds: [{question, answer, ...}]}
-    LexRAG dataset.json：1,013 段对话 × 5 轮，每轮 {user, assistant, keyword[], article[]}。
-    在此做字段归一化（conversation/user → rounds/question），下游模块统一消费。"""
+    """Return the list of dialogues, normalised to {id, rounds: [{question, answer, ...}]}.
+
+    LexRAG dataset.json holds 1,013 dialogues x 5 turns; each turn is
+    {user, assistant, keyword[], article[]}. Field names are normalised here
+    (conversation/user -> rounds/question) so that downstream modules can
+    consume a single schema.
+    """
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
-    # 兼容两种可能结构：list 或 {conversations: [...]}
+    # Support both possible structures: a list, or {"conversations": [...]}.
     if isinstance(data, dict) and "conversations" in data:
         data = data["conversations"]
     for conv in data:
@@ -33,7 +40,10 @@ def load_dataset(path=config.DATASET_PATH):
 
 
 def load_law_library(path=config.LAW_LIBRARY_PATH):
-    """返回法条列表 [{id, title, content, category?}]。用于歧义度主题分布。"""
+    """Return the provision list [{id, title, content, category?}].
+
+    Used to derive the topic distribution for the ambiguity feature.
+    """
     laws = []
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
@@ -44,13 +54,13 @@ def load_law_library(path=config.LAW_LIBRARY_PATH):
     return laws
 
 
-# ============ 分词辅助 ============
+# ============ Tokenisation helper ============
 def tokenize(text):
-    """jieba 分词，返回词元列表。"""
+    """Segment Chinese text with jieba and return the token list."""
     return [w for w in jieba.lcut(text) if w.strip()]
 
 
-# ============ 属性 1：指代密度 ============
+# ============ Feature 1: coreference density ============
 def coref_density(text):
     toks = tokenize(text)
     if not toks:
@@ -59,9 +69,9 @@ def coref_density(text):
     return n_coref / len(toks)
 
 
-# ============ 属性 2：省略程度 ============
+# ============ Feature 2: ellipsis degree ============
 def ellipsis_degree(q_prev, q_cur):
-    """1 − |tok(q_t) ∩ tok(q_{t-1})| / |tok(q_t)|，值越高省略越重。"""
+    """1 - |tok(q_t) & tok(q_{t-1})| / |tok(q_t)|; higher means more ellipsis."""
     cur = set(tokenize(q_cur))
     prev = set(tokenize(q_prev)) if q_prev else set()
     if not cur:
@@ -69,16 +79,19 @@ def ellipsis_degree(q_prev, q_cur):
     return 1.0 - len(cur & prev) / len(cur)
 
 
-# ============ 属性 3：歧义度（检索主题分布熵）============
+# ============ Feature 3: ambiguity (entropy of retrieved topics) ============
 def retrieval_topics(query, retriever, law_categories, k=10):
-    """检索 top-k 法条，返回其主题（类别）列表。retriever.search 返回法条 id 列表。"""
+    """Retrieve the top-k provisions and return their topic (category) list.
+
+    retriever.search returns a list of provision ids.
+    """
     ids = retriever.search(query, k=k)
     cats = [law_categories.get(i, "unknown") for i in ids]
     return cats
 
 
 def topic_entropy(topics, n_categories=27):
-    """H = −Σ p·log p（以 e 为底）。"""
+    """H = -sum p * log p (natural logarithm)."""
     if not topics:
         return 0.0
     counts = {}
@@ -92,9 +105,12 @@ def topic_entropy(topics, n_categories=27):
     return h
 
 
-# ============ 属性 4：话题跳转 ============
+# ============ Feature 4: topic shift ============
 def topic_shift(emb_prev, emb_cur):
-    """1 − cos(e_t, e_{t-1})，越大跳转越强。emb 为 numpy 向量。"""
+    """1 - cos(e_t, e_{t-1}); larger values indicate a stronger topic shift.
+
+    Embeddings are numpy vectors.
+    """
     if emb_prev is None or emb_cur is None:
         return 0.0
     a = emb_prev / (np.linalg.norm(emb_prev) + 1e-9)
@@ -102,9 +118,12 @@ def topic_shift(emb_prev, emb_cur):
     return 1.0 - float(np.dot(a, b))
 
 
-# ============ 批量属性计算 ============
+# ============ Batch computation ============
 def compute_attributes(convs, embed_fn, retriever, law_categories):
-    """对全部对话计算五属性。返回 list of dict（每条查询一条）。"""
+    """Compute the five features for every dialogue turn.
+
+    Returns a list of dicts, one row per query.
+    """
     rows = []
     for conv in convs:
         rounds = conv.get("rounds", conv.get("turns", []))
@@ -122,13 +141,13 @@ def compute_attributes(convs, embed_fn, retriever, law_categories):
             }
             row["coref"] = coref_density(q)
             row["ellip"] = ellipsis_degree(prev_q, q)
-            # 歧义度：检索 top-10 的主题熵
+            # Ambiguity: topic entropy over the top-10 retrieved provisions.
             try:
                 topics = retrieval_topics(q, retriever, law_categories, k=config.TOP_K)
                 row["ambig"] = topic_entropy(topics)
             except Exception:
                 row["ambig"] = 0.0
-            # 话题跳转：相邻轮嵌入余弦补值
+            # Topic shift: 1 - cosine similarity between adjacent turn embeddings.
             cur_emb = embed_fn(q)
             row["shift"] = topic_shift(prev_emb, cur_emb)
             prev_emb = cur_emb
@@ -138,8 +157,13 @@ def compute_attributes(convs, embed_fn, retriever, law_categories):
 
 
 def build_law_categories(laws):
-    """法条 id -> 主题类别。优先 category/law_type 字段；
-    否则从 name（《XXX》第N条）提取法规名作主题——同一部法律的法条归一类。"""
+    """Map provision id -> topic category.
+
+    The category/law_type field is used when present; otherwise the statute
+    name is extracted from the provision name (for example the title between
+    the angle quotation marks in "<Statute name> Article N"), so that
+    provisions of the same statute share one topic.
+    """
     import re
     cat = {}
     for law in laws:

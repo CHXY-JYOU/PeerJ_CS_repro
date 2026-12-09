@@ -1,14 +1,14 @@
 # GitHub tag, Zenodo archive, and DOI: exact steps
 
-**Status (1 December 2026):** the repository is public at `https://github.com/CHXY-JYOU/PeerJ_CS_repro` (80 files on `main`), and Zenodo record **24558603** is published as version 1.0.0 with open files under CC BY 4.0. The version DOI **`10.5281/zenodo.24558603`** resolves; the concept DOI is `10.5281/zenodo.24558602`. The DOI is cited in the manuscript, the cover letter, the README, and `CITATION.cff`. The steps below record how the archive was created and are already complete.
+**Status (26 November 2026):** complete. The local repository is committed and tagged `v1.0.0`; it is pushed to <https://github.com/CHXY-JYOU/PeerJ_CS_repro> and the `v1.0.0` release is published. The Zenodo record <https://zenodo.org/records/24558603> is published, and the version DOI **`10.5281/zenodo.24558603`** resolves (HTTP 200) to that record. The DOI is in the manuscript, cover letter, README, and `CITATION.cff`. The archived ZIP predates the GitHub account switch from `wangyage` to `CHXY-JYOU`; its internal `CITATION.cff` still names the old URL, while the live GitHub repository and the submission package now use `CHXY-JYOU`. The DOI and record-level metadata are unaffected.
 
 ## 1. What must be true before you start
 
-- [x] GitHub account that will own `PeerJ_CS_repro`.
-- [x] Zenodo account (same email as GitHub is convenient).
+- [ ] GitHub account that will own `PeerJ_CS_repro`.
+- [ ] Zenodo account (same email as GitHub is convenient).
 - [x] Git for Windows is installed at `C:\Program Files\Git\cmd\git.exe`; it is not on `PATH`, so use the full path or add it to `PATH`. Version 2.43.0.
 
-- [x] The LexRAG license situation is understood. The upstream repository has no LICENSE file. Keep the raw corpus out of the repository and out of the Zenodo archive unless the LexRAG authors confirm redistribution. The current package already excludes raw data.
+- [ ] The LexRAG license situation is understood. The upstream repository has no LICENSE file. Keep the raw corpus out of the repository and out of the Zenodo archive unless the LexRAG authors confirm redistribution. The current package already excludes raw data.
 
 ## 2. Create the GitHub repository
 
@@ -18,7 +18,7 @@ The local repository is already initialized, committed, and tagged. From PowerSh
 
 ```powershell
 $git = "C:\Program Files\Git\cmd\git.exe"
-cd "C:\Users\潘良辰\Doubao\chats\2026-09-07\new-chat\PeerJ_CS_repro"
+cd /path/to/PeerJ_CS_repro
 
 & $git status
 & $git log --oneline -1
@@ -84,7 +84,7 @@ The concept DOI for the record series is `10.5281/zenodo.24558602`; use it only 
 Commit and push after the GitHub remote exists:
 
 ```powershell
-cd "C:\Users\潘良辰\Doubao\chats\2026-09-07\new-chat\PeerJ_CS_repro"
+cd /path/to/PeerJ_CS_repro
 git add README.md CITATION.cff docs/zenodo_metadata.json
 git commit -m "Add Zenodo version DOI"
 git push
@@ -113,4 +113,4 @@ Do not upload `cache/`, raw LexRAG data, model weights, or API keys.
 # - files: README, code, prompts, processed outputs, tables, figures
 ```
 
-The manuscript must cite the final version DOI (`10.5281/zenodo.24558603`); a placeholder would block submission.
+Do not submit the manuscript while the DOI field still says `XXXXXXX`.

@@ -1,11 +1,15 @@
 # -*- coding: utf-8 -*-
-"""独立生成端评估（只读缓存，不调 API）：ROUGE-L / BLEU / 关键词准确率（必出），BERTScore（分批+截断保护）。
+"""Standalone generation-side scoring (cache only, no API calls).
 
-用法：
-    D:\\anaconda202608\\python.exe -u eval_gen_only.py
+Computes ROUGE-L, BLEU and keyword accuracy (always) and BERTScore (in chunks,
+with truncation protection).
 
-输入：outputs/generations.jsonl（4,040 条全量缓存）+ LexRAG 专家标注
-输出：outputs/tables/gen_summary.csv
+Usage:
+    python eval_gen_only.py
+
+Input: outputs/generations.jsonl (all 4,040 cached responses) plus the LexRAG
+expert annotations.
+Output: outputs/tables/gen_summary.csv
 """
 import json
 import os
@@ -30,13 +34,13 @@ def _cache_path():
     if os.path.exists(FALLBACK_CACHE):
         return FALLBACK_CACHE
     raise FileNotFoundError(
-        f"缺少生成缓存：{GEN_CACHE_PATH} 或 {FALLBACK_CACHE}；"
-        "请先运行 gen_evaluation.py 或用 scripts/run_all.py --reuse-generated"
+        f"Generation cache not found: {GEN_CACHE_PATH} or {FALLBACK_CACHE}; "
+        "run gen_evaluation.py first, or scripts/run_all.py --reuse-generated"
     )
 
 
 def main():
-    # 1) 读生成缓存
+    # 1) Read the generation cache.
     cache = {}
     with open(_cache_path(), "r", encoding="utf-8") as f:
         for line in f:
@@ -45,18 +49,18 @@ def main():
                 continue
             d = json.loads(line)
             cache[(d["conv_id"], d["turn"], d["strategy"])] = d["response"]
-    print(f"生成缓存: {len(cache)} 条")
+    print(f"Generation cache: {len(cache)} responses")
 
-    # 2) 参考标注
+    # 2) Reference annotations.
     convs = attributes.load_dataset()
     ref_map = {}
     for conv in convs:
         cid = conv.get("id", conv.get("conv_id", ""))
         for t, rnd in enumerate(conv.get("rounds", []), start=1):
             ref_map[(cid, t)] = (rnd.get("answer", ""), rnd.get("keyword", []))
-    print(f"参考标注: {len(ref_map)} 条")
+    print(f"Reference annotations: {len(ref_map)}")
 
-    # 3) 按策略收集样本
+    # 3) Group samples by strategy.
     samples = {"r0": [], "r1": [], "r2": [], "router": []}
     for (cid, turn, strat), resp in cache.items():
         if strat not in samples:
@@ -64,10 +68,10 @@ def main():
         ref, kw = ref_map.get((cid, turn), ("", []))
         samples[strat].append((resp, ref, kw))
     for s in samples:
-        print(f"  策略 {s}: {len(samples[s])} 条")
+        print(f"  strategy {s}: {len(samples[s])} responses")
 
-    # 4) 本地指标（秒级）
-    print("计算 ROUGE-L / BLEU / 关键词准确率 ...")
+    # 4) Local metrics (fast).
+    print("Computing ROUGE-L / BLEU / keyword accuracy ...")
     results = {}
     for strat, items in samples.items():
         results[strat] = {"rouge_l": [], "bleu": [], "kw_acc": []}
@@ -77,8 +81,9 @@ def main():
             results[strat]["kw_acc"].append(keyword_accuracy(resp, kw))
         print(f"  {strat}: rouge={np.mean(results[strat]['rouge_l']):.4f} bleu={np.mean(results[strat]['bleu']):.4f} kw={np.mean(results[strat]['kw_acc']):.4f}")
 
-    # 5) BERTScore（分批 + 截断保护；用本地 bert-base-chinese 离线模式，避免网络抖动）
-    print("计算 BERTScore（本地 bert-base-chinese 离线，分批截断）...")
+    # 5) BERTScore in chunks with truncation, using the local bert-base-chinese
+    #    model offline to avoid network flakiness.
+    print("Computing BERTScore (local bert-base-chinese, offline, chunked and truncated) ...")
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
@@ -88,7 +93,7 @@ def main():
             bs_vals = []
             for i in range(0, len(items), CHUNK):
                 chunk = items[i:i + CHUNK]
-                cr = [r[:256] for r, _, _ in chunk]  # 截断防超长
+                cr = [r[:256] for r, _, _ in chunk]  # truncate to avoid over-long inputs
                 cf = [f[:256] for _, f, _ in chunk]
                 t0 = time.time()
                 try:
@@ -97,18 +102,18 @@ def main():
                                       verbose=False, batch_size=CHUNK)
                     bs_vals.extend([float(x) for x in F1])
                 except Exception as e:
-                    print(f"[warn] {strat} 分块 {i} 失败: {e}")
+                    print(f"[warn] {strat} chunk {i} failed: {e}")
                     bs_vals.extend([None] * len(chunk))
                 if (i // CHUNK) % 8 == 0:
-                    print(f"  {strat} BERTScore 进度 {i}/{len(items)}（最近一批 {time.time()-t0:.1f}s）")
+                    print(f"  {strat} BERTScore progress {i}/{len(items)} (last chunk {time.time()-t0:.1f}s)")
             results[strat]["bertscore"] = [v for v in bs_vals if v is not None]
             print(f"  {strat}: bertscore={np.mean(results[strat]['bertscore']):.4f} (n={len(results[strat]['bertscore'])})")
     except Exception as e:
-        print(f"[warn] BERTScore 整体不可用: {e}")
+        print(f"[warn] BERTScore unavailable: {e}")
         for strat in samples:
             results[strat]["bertscore"] = []
 
-    # 6) 汇总表
+    # 6) Summary table.
     rows = []
     for strat in ("r0", "r1", "r2", "router"):
         m = results[strat]
@@ -120,7 +125,7 @@ def main():
         print(row)
     df = __import__("pandas").DataFrame(rows)
     stats.save_table(df, "gen_summary.csv")
-    print("\n完成。表格: outputs/tables/gen_summary.csv")
+    print("\nDone. Table: outputs/tables/gen_summary.csv")
 
 
 if __name__ == "__main__":

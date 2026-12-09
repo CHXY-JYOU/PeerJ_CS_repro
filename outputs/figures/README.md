@@ -12,6 +12,4 @@ English versions used in the manuscript. Each figure has a PDF (vector) and a PN
 
 The figures were generated from the same CSV tables or from the per-query cache. `gen_fig4.py` reads `outputs/tables/gen_summary.csv`; the other figure scripts are in the root (`run_pipeline.py` calls `src/visualize.py`, and `heterogeneity.py` writes its own figure).
 
-`cost_performance.png`, `feature_importance.png`, `router_gain_scatter.png`, `heterogeneity.png`, and `generation_metrics.png` are diagnostic versions produced by the scripts. The manuscript uses the five `fig*_en` files above; keep the diagnostic versions only as supporting material.
-
-For PeerJ submission, upload figures as separate files, not embedded in the manuscript. Use the PDF versions for vector quality; use PNG only for preview.
+The five `fig*_en` files are the only manuscript figures in this folder; older diagnostic variants have been removed. For PeerJ submission, upload figures as separate files, not embedded in the manuscript. Use the PDF versions for vector quality; use PNG only for preview.

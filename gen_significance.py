@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
-"""生成端配对显著性检验：R1/R2/Router vs R0（以及 R2 vs R1），4 指标配对 Wilcoxon + FDR。
+"""Paired significance tests on the generation side.
 
-用法：D:\\anaconda202608\\python.exe -u gen_significance.py
-输出：outputs/tables/gen_significance.csv + 控制台表格
+Compares R1/R2/Router against R0 (and R2 against R1) on four metrics using
+paired Wilcoxon tests with FDR correction.
+
+Usage: python gen_significance.py
+Output: outputs/tables/gen_significance.csv plus a console table.
 """
 import json
 import os
@@ -26,14 +29,14 @@ def _cache_path():
     if os.path.exists(FALLBACK_CACHE):
         return FALLBACK_CACHE
     raise FileNotFoundError(
-        f"缺少生成缓存：{GEN_CACHE_PATH} 或 {FALLBACK_CACHE}；"
-        "请先运行 gen_evaluation.py 或用 scripts/run_all.py --reuse-generated"
+        f"Generation cache not found: {GEN_CACHE_PATH} or {FALLBACK_CACHE}; "
+        "run gen_evaluation.py first, or scripts/run_all.py --reuse-generated"
     )
 METRICS = ("rouge_l", "bleu", "bertscore", "kw_acc")
 
 
 def main():
-    # 读缓存
+    # Load the cache.
     cache = {}
     with open(_cache_path(), "r", encoding="utf-8") as f:
         for line in f:
@@ -42,7 +45,7 @@ def main():
                 continue
             d = json.loads(line)
             cache[(d["conv_id"], d["turn"], d["strategy"])] = d["response"]
-    print(f"生成缓存: {len(cache)} 条")
+    print(f"Generation cache: {len(cache)} responses")
 
     convs = attributes.load_dataset()
     ref_map = {}
@@ -51,7 +54,7 @@ def main():
         for t, rnd in enumerate(conv.get("rounds", []), start=1):
             ref_map[(cid, t)] = (rnd.get("answer", ""), rnd.get("keyword", []))
 
-    # 逐条算 4 指标
+    # Per-response scores on the four metrics.
     metrics = {}
     for (cid, turn, strat), resp in cache.items():
         if strat not in ("r0", "r1", "r2", "router"):
@@ -64,7 +67,7 @@ def main():
         }
         metrics[(cid, turn, strat)] = m
 
-    # BERTScore（本地离线，分批）
+    # BERTScore (local model, offline, in chunks).
     os.environ["HF_HUB_OFFLINE"] = "1"
     from bert_score import score as bscore
     CHUNK = 16
@@ -83,12 +86,13 @@ def main():
                 for k, f1 in zip(ck, F1):
                     metrics[k]["bertscore"] = float(f1)
             except Exception as e:
-                print(f"[warn] {strat} 分块 {i} 失败: {e}")
-    print("指标计算完成")
+                print(f"[warn] {strat} chunk {i} failed: {e}")
+    print("Metric computation done")
 
-    # 配对 Wilcoxon：同一 (cid, turn) 上 A vs B 的逐条差值
+    # Paired Wilcoxon: per-response differences of A versus B on the same
+    # (cid, turn) pair.
     def paired(a, b):
-        """a/b: 策略名 → 返回 {metric: p}，配对样本 (cid,turn) 交集"""
+        """a/b: strategy names. Returns ({metric: p}, number of paired samples)."""
         keys_a = {k[:2] for k in metrics if k[2] == a}
         keys_b = {k[:2] for k in metrics if k[2] == b}
         common = sorted(keys_a & keys_b)
@@ -113,7 +117,7 @@ def main():
         rows.append(row)
         print(row)
 
-    # FDR 校正（所有 p 值扁平化）
+    # FDR correction over all p values pooled together.
     all_ps = [(r["comparison"], m, r[m]) for r in rows for m in METRICS if r[m] is not None]
     vals = [p for _, _, p in all_ps]
     qs = stats.bh_fdr(vals) if hasattr(stats, "bh_fdr") else None
@@ -130,7 +134,7 @@ def main():
 
     df = __import__("pandas").DataFrame(rows)
     stats.save_table(df, "gen_significance.csv")
-    print("\n显著性表已保存: outputs/tables/gen_significance.csv")
+    print("\nSignificance table saved: outputs/tables/gen_significance.csv")
     print(df.to_string(index=False))
 
 

@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
-"""交付前输出校验：检查关键表是否存在，且关键数字与论文 1122 口径一致。
+"""Pre-delivery sanity check of the result tables.
 
-用法：
+Verifies that the key tables exist and that the headline numbers match the
+values reported in the manuscript (full-set configuration, n = 5,065).
+
+Usage:
     python scripts/check_outputs.py
 
-退出码：0 = 通过；1 = 缺文件或关键数字不一致。
+Exit code: 0 = all checks passed; 1 = a file is missing or a value differs.
 """
 import csv
 import sys
@@ -61,19 +64,19 @@ def main():
     for name, spec in CHECKS.items():
         path = TABLES / name
         if not path.exists():
-            print(f"[缺文件] {path}")
+            print(f"[MISSING FILE] {path}")
             ok = False
             continue
         data = rows(path)
         for key_field, key, field, expected in spec:
             hit = [r for r in data if r.get(key_field) == key]
             if not hit:
-                print(f"[缺行] {name}: {key}")
+                print(f"[MISSING ROW] {name}: {key}")
                 ok = False
                 continue
             actual = hit[0].get(field)
             if actual is None or not close(actual, expected):
-                print(f"[不一致] {name}: {key}.{field} = {actual}, 期望 {expected}")
+                print(f"[MISMATCH] {name}: {key}.{field} = {actual}, expected {expected}")
                 ok = False
             else:
                 print(f"[OK] {name}: {key}.{field} = {actual}")
@@ -81,19 +84,19 @@ def main():
     for name in FIGURES_EXPECTED:
         path = FIGURES / name
         if not path.exists():
-            print(f"[缺图] {path}")
+            print(f"[MISSING FIGURE] {path}")
             ok = False
         else:
             print(f"[OK] figure: {name}")
 
-    # 论文口径一致性提醒
+    # Consistency warning: the reported values refer to the full set.
     if (TABLES / "strategy_summary.csv").exists():
         data = rows(TABLES / "strategy_summary.csv")
         if data and data[0].get("n") != "5065":
-            print("[提醒] strategy_summary n 不是 5065，请确认是否跑了全量。")
+            print("[WARNING] strategy_summary n is not 5065; full-set run expected.")
             ok = False
 
-    print("\n结论:", "通过" if ok else "未通过")
+    print("\nResult:", "PASSED" if ok else "FAILED")
     return 0 if ok else 1
 
 
