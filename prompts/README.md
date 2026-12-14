@@ -7,6 +7,19 @@ These prompts are copied verbatim from the code. Do not paraphrase them for repr
 | `R1_generic_rewriting.txt` | R1, generic rewriting | `qwen-turbo` | `temperature=0`, `max_tokens=128` |
 | `R2_legal_domain_rewriting.txt` | R2, legal-domain rewriting | `qwen-turbo` | `temperature=0`, `max_tokens=128` |
 | `generation_rag.txt` | Answer generation | `qwen-plus` | `temperature=0.3`, `max_tokens=512` |
+| `judge_quality.txt` | LLM-as-a-Judge scoring | `qwen-plus` | `temperature=0`, `max_tokens=256` |
+| `rewrite_system_message.txt` | System message for R1/R2 | `qwen-turbo` | - |
+| `history_labels.json` | Speaker labels in `{history}` | - | - |
+
+Every prompt used by the code is a plain-text file here, and the source code
+loads it at run time (`src/config.py: read_template`). This keeps all Python
+files English-only while preserving the Chinese wording that was actually sent
+to the models. `resources/coref_pronouns.txt` holds the Chinese coreference cue
+characters used by the ambiguity feature, for the same reason.
+
+An English translation of every template is also provided as a separate file
+under `english/` (see `english/README.md`), so a reader who does not read
+Chinese can follow the experiment without touching the executed templates.
 
 The R1/R2 system message is (Chinese by design, because the dialogues, the
 questions and the provision library are all Chinese):
@@ -83,4 +96,28 @@ only and are not what was executed.
 
 `{history}` joins the previous turns as `用户：<question>` (user:) and, when an
 assistant reply exists, `助手：<answer>` (assistant:); `{articles}` formats each
-retrieved provision as `<name>：<content>`, one per line, numbered from 1.
+retrieved provision as `<name>：<content>`, one per line, numbered from 1. The
+two speaker labels are stored in `history_labels.json`; the text inside the
+angle brackets is Chinese in the data, which is why the labels are too.
+
+### `judge_quality.txt`
+
+> Score the quality of a legal-consultation answer on five dimensions, 1-10
+> each: relevance, legality, completeness, readability and helpfulness.
+> **[Question]** {question}
+> **[Reference answer]** {reference}
+> **[Model answer]** {response}
+> Reason briefly first, then output the scores as JSON:
+> `{"relevance": n, "legality": n, "completeness": n, "readability": n, "helpfulness": n, "avg": n}`
+
+### `rewrite_system_message.txt`
+
+> You are a professional Chinese query-rewriting assistant.
+
+### What is *not* translated, and why
+
+The Chinese text above is the exact material sent to the models during the
+experiment. Translating it would change the input distribution and therefore the
+reported numbers. The Python source contains no Chinese characters at all: every
+template is read from this directory at run time, and every prompt has an
+English translation in this file.

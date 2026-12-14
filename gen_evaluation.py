@@ -30,19 +30,14 @@ import numpy as np
 
 from src import config, attributes, rewrite, retrieve, evaluate, routing, stats
 
-# Generation prompt (Chinese by design: the questions, the provisions and the
-# reference answers are all Chinese). English gloss: "You are a professional,
+# Generation prompt. The text lives in prompts/generation_rag.txt: the
+# questions, the provisions and the reference answers are all Chinese, so the
+# instruction is Chinese by design. English gloss: "You are a professional,
 # rigorous Chinese legal-consultation assistant. Using only the retrieved
 # provisions, give an accurate, professional, complete and plain-language
 # answer. Answer only from the provisions given; do not invent provisions or
 # omit key information."
-GEN_PROMPT = (
-    "你是一位专业、严谨的中国法律咨询助手。请根据【用户问题】和【检索到的相关法条】"
-    "给出准确、专业、完整、通俗的回答。只能依据给定法条回答，不得编造法条或遗漏关键法条信息。\n"
-    "【用户问题】\n{question}\n"
-    "【检索到的相关法条】\n{articles}\n"
-    "【回答】"
-)
+GEN_PROMPT = config.read_template("generation_rag.txt")
 
 GEN_CACHE_PATH = os.environ.get(
     "GEN_CACHE_PATH", os.path.join(config.RESULTS_DIR, "generations.jsonl")

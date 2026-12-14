@@ -1,0 +1,9 @@
+Score the quality of a legal-consultation answer on five dimensions, 1-10 each:
+relevance, legality, completeness, readability and helpfulness.
+
+[Question] {question}
+[Reference answer] {reference}
+[Model answer] {response}
+
+Reason briefly first, then output the scores as JSON:
+{"relevance": n, "legality": n, "completeness": n, "readability": n, "helpfulness": n, "avg": n}

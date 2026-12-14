@@ -29,7 +29,7 @@ missing ids in range     0
 unique names             17,229
 empty content            0
 duplicate content groups 191 (224 extra records with repeated text)
-last record              id 17228, Article 15 of the Supreme People's Court Provisions on Several Issues Concerning Entrusted Enforcement (\u300a最高人民法院关于委托执行若干问题的规定\u300b第十五条)
+last record              id 17228, Article 15 of the Supreme People's Court Provisions on Several Issues Concerning Entrusted Enforcement (provision name in Chinese in the corpus)
 ```
 
 There is **no duplicate id and no duplicate name**. The extra record is a real, uniquely identified provision, not an accidental duplicate row. The audit cannot establish which record the upstream README intended to exclude; the README does not name one. The last record is a Supreme People's Court judicial interpretation, but the corpus contains other judicial interpretations, so "the last one is the excluded one" is not supported by evidence.

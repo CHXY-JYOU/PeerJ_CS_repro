@@ -14,6 +14,26 @@ TABLES_DIR = os.path.join(RESULTS_DIR, "tables")
 for _d in (RESULTS_DIR, FIGURES_DIR, TABLES_DIR):
     os.makedirs(_d, exist_ok=True)
 
+PROMPTS_DIR = os.path.join(PROJECT_ROOT, "prompts")
+RESOURCES_DIR = os.path.join(PROJECT_ROOT, "resources")
+
+
+def read_template(name):
+    """Load a UTF-8 text resource from prompts/ or resources/.
+
+    A single trailing newline is stripped, so the returned string equals the
+    original inline constant byte for byte. Keeping the prompt text in plain
+    text files makes the code English-only and lets reviewers read every prompt
+    without opening the source.
+    """
+    for base in (PROMPTS_DIR, RESOURCES_DIR):
+        path = os.path.join(base, name)
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                text = f.read()
+            return text[:-1] if text.endswith("\n") else text
+    raise FileNotFoundError(name)
+
 # ---------- LexRAG data paths (populated by scripts/download_lexrag.py) ----------
 # By default the pipeline reads data/raw/LexRAG; override with the LEXRAG_ROOT
 # environment variable if the data live elsewhere.
@@ -69,7 +89,10 @@ PILOT_DIALOGS = 100   # pilot: 100 dialogues (500 queries)
 FULL_DIALOGS = 1013   # main experiment: full set
 
 # ---------- Feature computation ----------
-COREF_PRONOUNS = set("我你他她它这那该其自己我们你们他们她们它们这些那些谁哪".strip())
+# Coreference cue characters (Chinese pronouns and demonstratives). They are
+# read from resources/coref_pronouns.txt so that the source code contains no
+# Chinese text; the file holds exactly the characters used in the experiment.
+COREF_PRONOUNS = set(read_template("coref_pronouns.txt").strip())
 
 # ---------- Router ----------
 ROUTER_TYPE = "lr"    # "rule" | "lr" | "xgb"

@@ -96,7 +96,10 @@ PeerJ_CS_repro/
 ├── data/
 │   ├── raw/README.md           # the raw data are downloaded, not committed
 │   └── processed/              # rewrites, generations, per-query retrieval cache
-├── prompts/                    # verbatim prompts plus English translations
+├── prompts/                    # prompt templates (Chinese, executed) and
+│                               # english/ (English translations, not executed)
+├── resources/                  # coref_pronouns.txt: cue characters for the
+│                               # coreference feature
 ├── scripts/                    # download_lexrag, download_models, verify_data,
 │                               # run_all, check_outputs
 ├── src/                        # core modules
@@ -125,11 +128,17 @@ PeerJ_CS_repro/
                                 # AI disclosure, law-count decision, DOI notes
 ```
 
-All comments, docstrings, console output and documentation are in English. The
-prompts, the pronoun list used by the coreference feature and the retrieved
-provision text remain Chinese by design, because the corpus and the statute
-library are Chinese; English translations of the prompts are given in
-`prompts/README.md`, and the reasoning is documented in `src/rewrite.py`.
+Every Python file, every docstring, every console message and every document in
+this repository is written in English: a scan for CJK characters over all `.py`
+files returns no match. The only Chinese text left in the package is the
+executed prompt wording itself, which is stored as plain text under `prompts/`
+and `resources/` and loaded at run time, because the questions, the dialogue
+history and the provision library are Chinese and translating the instruction
+would change the task given to the models. Each of those files has an English
+translation beside it: `prompts/english/` mirrors the prompt templates, and
+`prompts/README.md` explains every placeholder and gives a gloss for each
+template. The reasoning is also recorded in `src/rewrite.py` and
+`src/config.py`.
 
 ## Usage Instructions
 

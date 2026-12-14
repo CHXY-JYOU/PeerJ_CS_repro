@@ -1,0 +1,9 @@
+请从五个维度评估法律咨询回答质量，每维 1-10 分：
+维度：相关性、合法性、完整性、可读性、帮助性。
+
+【问题】{question}
+【参考答案】{reference}
+【模型回答】{response}
+
+请先简短推理，再输出 JSON 格式评分：
+{"relevance": n, "legality": n, "completeness": n, "readability": n, "helpfulness": n, "avg": n}

@@ -8,6 +8,10 @@ import math
 
 from . import config
 
+# Prompt used by the LLM-as-a-Judge scorer; the text lives in
+# prompts/judge_quality.txt and is Chinese by design (see llm_judge).
+_JUDGE_TEMPLATE = config.read_template("judge_quality.txt")
+
 
 # ============ Retrieval metrics ============
 def build_relevant_map(convs, law_library=None):
@@ -118,22 +122,19 @@ def llm_judge(question, response, reference):
     Follows LexRAG: chain-of-thought reasoning, a reference answer, and the
     mean of the five dimensions.
 
-    The judge prompt is written in Chinese because the responses being scored
-    are Chinese; the template is kept verbatim so that scores are comparable
-    with the published protocol.
+    The judge prompt (prompts/judge_quality.txt) is written in Chinese because
+    the responses being scored are Chinese; the template is kept verbatim so
+    that scores are comparable with the published protocol. The template holds
+    the literal JSON braces, so the three fields are filled by plain string
+    substitution rather than str.format.
     """
     from openai import OpenAI
     client = OpenAI(api_key=config.DASHSCOPE_API_KEY,
                     base_url="https://dashscope.aliyuncs.com/compatible-mode/v1")
-    prompt = f"""请从五个维度评估法律咨询回答质量，每维 1-10 分：
-维度：相关性、合法性、完整性、可读性、帮助性。
-
-【问题】{question}
-【参考答案】{reference}
-【模型回答】{response}
-
-请先简短推理，再输出 JSON 格式评分：
-{{"relevance": n, "legality": n, "completeness": n, "readability": n, "helpfulness": n, "avg": n}}"""
+    prompt = (_JUDGE_TEMPLATE
+              .replace("{question}", question)
+              .replace("{reference}", reference)
+              .replace("{response}", response))
     resp = client.chat.completions.create(
         model=config.JUDGE_MODEL,
         messages=[{"role": "user", "content": prompt}],

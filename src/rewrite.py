@@ -28,45 +28,33 @@ _FALLBACK_CACHE = os.path.join(config.PROJECT_ROOT, "data", "processed", "rewrit
 
 
 # ============ Prompts ============
+# The templates live in prompts/*.txt as plain text, in Chinese, because the
+# benchmark queries and the provision library are Chinese and translating the
+# instructions would change the task. English glosses of every template are in
+# prompts/README.md; the source code itself is English-only.
+#
 # R1 (generic): "Task: you rewrite conversational queries. Given the dialogue
 # history and the current question, produce a standalone query that a search
 # engine can use. Requirements: (1) resolve pronouns and elided content so the
 # query is understandable out of context; (2) keep all key information of the
 # original question (time, amount, parties, action); (3) output only the
 # rewritten query, with no explanation."
-R1_PROMPT = """【任务】你是对话查询改写助手。根据对话历史，将用户当前的问题改写为一条独立、完整、可被搜索引擎检索的查询。
+R1_PROMPT = config.read_template("R1_generic_rewriting.txt")
 
-【对话历史】
-{history}
-
-【当前问题】
-{question}
-
-【要求】
-1. 补全代词与省略成分，使查询脱离上下文也可理解；
-2. 保留原问题的全部关键信息（时间、金额、主体、行为）；
-3. 只输出改写后的查询，不要输出任何解释。"""
-
-# R2 (legal-domain): same task, with two additional requirements — normalise
+# R2 (legal-domain): same task, with two additional requirements - normalise
 # colloquial statute names to their official full titles (for example
 # "labour law" -> "Labour Law of the People's Republic of China"), and map
 # everyday wording onto legal terminology (for example "I was fired" ->
 # "the employer unilaterally terminates the labour contract"), while
 # preserving all legally relevant elements verbatim.
-R2_PROMPT = """【任务】你是法律咨询查询改写助手。根据对话历史，将用户当前的问题改写为一条独立、完整、可被法律条文检索系统使用的查询。
+R2_PROMPT = config.read_template("R2_legal_domain_rewriting.txt")
 
-【对话历史】
-{history}
-
-【当前问题】
-{question}
-
-【要求】
-1. 补全代词与省略成分，使查询脱离上下文也可理解；
-2. 【法条名规范化】口语化的法律名称改写为规范全称，例如"劳动法"→《中华人民共和国劳动法》；
-3. 【法律术语补全】生活化表述补全为法律术语，例如"被开除了"→"用人单位单方解除劳动合同"；
-4. 【关键要素保留】时间、金额、主体、行为等法律要件必须原样保留；
-5. 只输出改写后的查询，不要输出任何解释。"""
+# System message given to the rewriter, and the speaker labels used when the
+# dialogue history is serialised. Both are Chinese by design and are loaded
+# from prompts/ so that the code stays free of Chinese literals.
+_SYSTEM_MESSAGE = config.read_template("rewrite_system_message.txt")
+with open(os.path.join(config.PROMPTS_DIR, "history_labels.json"), encoding="utf-8") as _f:
+    _LABELS = json.load(_f)
 
 
 # ============ History formatting ============
@@ -74,15 +62,15 @@ def build_history(rounds, cur_t):
     """Concatenate the dialogue history before turn cur_t (1-indexed).
 
     Speaker labels are Chinese ("user:" / "assistant:") because the prompt and
-    the data are Chinese.
+    the data are Chinese; they are read from prompts/history_labels.json.
     """
     lines = []
     for idx, rnd in enumerate(rounds[: cur_t - 1], start=1):
         q = rnd.get("question", "")
         a = rnd.get("answer", "")
-        lines.append(f"用户：{q}")
+        lines.append(_LABELS["user"] + q)
         if a:
-            lines.append(f"助手：{a}")
+            lines.append(_LABELS["assistant"] + a)
     return "\n".join(lines)
 
 
@@ -95,7 +83,7 @@ def call_rewrite(question, history, strategy):
     resp = client.chat.completions.create(
         model=config.REWRITE_MODEL,
         messages=[
-            {"role": "system", "content": "你是一名专业的中文查询改写助手。"},
+            {"role": "system", "content": _SYSTEM_MESSAGE},
             {"role": "user", "content": prompt.format(history=history, question=question)},
         ],
         temperature=0,
