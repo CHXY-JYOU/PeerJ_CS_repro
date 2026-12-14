@@ -3,7 +3,7 @@
     "title": "PeerJ Computer Science Reproducibility Package: Turn-Level Query Rewriting Decisions in Multi-Turn Legal Consultation",
     "doi": "10.5281/zenodo.24558602",
     "upload_type": "software",
-    "description": "Code, prompts, processed model outputs, result tables, and figure-generation scripts for the PeerJ Computer Science manuscript 'Turn-Level Query Rewriting Decisions in Multi-Turn Legal Consultation: An Empirical Evaluation of Attribution-Based Routing'. All code comments, docstrings, console output and documentation are in English; the Chinese prompts are retained verbatim because the corpus and the statute library are Chinese, and English translations are given in prompts/README.md. The raw LexRAG corpus is not redistributed because the upstream repository does not state a license; it is available from https://github.com/CSHaitao/LexRAG. The archive reproduces the reported retrieval, routing, ablation, generation, and heterogeneity results from cached model outputs without paid API calls.",
+    "description": "Code, prompts, processed model outputs, result tables, and figure-generation scripts for the PeerJ Computer Science manuscript 'Turn-Level Query Rewriting Decisions in Multi-Turn Legal Consultation: An Empirical Evaluation of Attribution-Based Routing'. Every Python file, docstring, console message and document is in English. The executed prompt templates are stored as plain text under prompts/ and the coreference cue characters under resources/, so that no source file contains Chinese; English translations of all templates are shipped in prompts/english/. The templates remain Chinese because the questions, the dialogue history and the provision library are Chinese, and translating them would change the task given to the models. The raw LexRAG corpus is not redistributed because the upstream repository does not state a license; it is available from https://github.com/CSHaitao/LexRAG. The archive reproduces the reported retrieval, routing, ablation, generation, and heterogeneity results from cached model outputs without paid API calls.",
     "creators": [
       {
         "name": "Wang, Yage",
@@ -19,8 +19,8 @@
       "selective routing",
       "reproducibility"
     ],
-    "version": "v1.0.3",
-    "publication_date": "2026-12-09",
+    "version": "v1.0.4",
+    "publication_date": "2026-12-14",
     "related_identifiers": [
       {
         "identifier": "https://github.com/CSHaitao/LexRAG",
