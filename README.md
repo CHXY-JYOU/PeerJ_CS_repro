@@ -99,7 +99,9 @@ PeerJ_CS_repro/
 ├── prompts/                    # prompt templates (Chinese, executed) and
 │                               # english/ (English translations, not executed)
 ├── resources/                  # coref_pronouns.txt: cue characters for the
-│                               # coreference feature
+│                               # coreference feature; separators.json: Chinese
+│                               # full stop, colon and book-title brackets from
+│                               # the legal corpus
 ├── scripts/                    # download_lexrag, download_models, verify_data,
 │                               # run_all, check_outputs
 ├── src/                        # core modules

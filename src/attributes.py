@@ -171,7 +171,7 @@ def build_law_categories(laws):
         c = law.get("category") or law.get("law_type")
         if not c:
             name = law.get("name") or law.get("title") or ""
-            m = re.search(r"《(.+?)》", name)
+            m = re.search(config.TITLE_OPEN + r"(.+?)" + config.TITLE_CLOSE, name)
             c = m.group(1) if m else (name[:6] if name else "unknown")
         cat[lid] = c
     return cat

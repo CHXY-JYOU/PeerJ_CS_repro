@@ -48,7 +48,7 @@ def main():
     # Load the provision library.
     with open(config.LAW_LIBRARY_PATH, "r", encoding="utf-8") as f:
         laws = [json.loads(l) for l in f if l.strip()]
-    texts = [law.get("name", law.get("title", "")) + "。" + law.get("content", "") for law in laws]
+    texts = [law.get("name", law.get("title", "")) + config.LAW_SEPARATOR + law.get("content", "") for law in laws]
     n = len(texts)
     log(f"Provisions: {n}")
 

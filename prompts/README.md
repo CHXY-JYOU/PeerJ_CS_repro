@@ -16,25 +16,24 @@ loads it at run time (`src/config.py: read_template`). This keeps all Python
 files English-only while preserving the Chinese wording that was actually sent
 to the models. `resources/coref_pronouns.txt` holds the Chinese coreference cue
 characters used by the ambiguity feature, for the same reason.
+`resources/separators.json` holds the full stop, colon and book-title
+brackets taken from the Chinese corpus.
 
 An English translation of every template is also provided as a separate file
 under `english/` (see `english/README.md`), so a reader who does not read
 Chinese can follow the experiment without touching the executed templates.
 
-The R1/R2 system message is (Chinese by design, because the dialogues, the
-questions and the provision library are all Chinese):
+The R1/R2 system message is Chinese by design, because the dialogues, the
+questions and the provision library are all Chinese. The verbatim original is
+in `rewrite_system_message.txt`; its English translation is:
 
-```text
-你是一名专业的中文查询改写助手。
-```
-
-English translation: "You are a professional Chinese query-rewriting assistant."
+> "You are a professional Chinese query-rewriting assistant."
 
 Placeholders:
 
-- `{history}`: concatenated previous turns, each formatted as `用户：...` and, when available, `助手：...`.
+- `{history}`: concatenated previous turns, each prefixed with the speaker label stored in `history_labels.json` (user label and assistant label; both are Chinese in the executed version).
 - `{question}`: current-turn user question.
-- `{articles}`: top-10 retrieved provisions, one per line, formatted as `1. <name>：<content>`.
+- `{articles}`: top-10 retrieved provisions, one per line, formatted as `1. <name><colon><content>`, where `<colon>` is the full-width colon from `resources/separators.json`.
 
 Generation uses a single user message containing the full `generation_rag.txt` prompt after placeholder substitution. There is no separate system message in `gen_evaluation.py`.
 
@@ -94,11 +93,13 @@ only and are not what was executed.
 
 ### Turn formatting
 
-`{history}` joins the previous turns as `用户：<question>` (user:) and, when an
-assistant reply exists, `助手：<answer>` (assistant:); `{articles}` formats each
-retrieved provision as `<name>：<content>`, one per line, numbered from 1. The
-two speaker labels are stored in `history_labels.json`; the text inside the
-angle brackets is Chinese in the data, which is why the labels are too.
+`{history}` joins the previous turns with the speaker labels stored in
+`history_labels.json` (user label and assistant label; both are Chinese in the
+executed version); `{articles}` formats each retrieved provision as
+`<name>` followed by the full-width colon and `<content>`, one per line,
+numbered from 1. The bracket content is Chinese because the questions and the
+provision library are Chinese; the labels and separators are stored as plain
+resources so the source code stays English-only.
 
 ### `judge_quality.txt`
 

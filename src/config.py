@@ -3,6 +3,7 @@
 
 Set API keys through environment variables for your own environment.
 """
+import json
 import os
 
 
@@ -93,6 +94,19 @@ FULL_DIALOGS = 1013   # main experiment: full set
 # read from resources/coref_pronouns.txt so that the source code contains no
 # Chinese text; the file holds exactly the characters used in the experiment.
 COREF_PRONOUNS = set(read_template("coref_pronouns.txt").strip())
+
+# ---------- Chinese corpus punctuation (externalised) ----------
+# These marks come from the Chinese legal corpus: the full stop separates a
+# provision name from its content, the colon separates the provision name from
+# its cited content in the generator prompt, and the book-title brackets
+# delimit a statute name. They are read from resources/separators.json so the
+# source code stays English-only; the characters themselves are unchanged from
+# the experimental version.
+_SEP = json.loads(read_template("separators.json"))
+LAW_SEPARATOR = _SEP["full_stop"]
+ARTICLE_COLON = _SEP["colon"]
+TITLE_OPEN = _SEP["title_open"]
+TITLE_CLOSE = _SEP["title_close"]
 
 # ---------- Router ----------
 ROUTER_TYPE = "lr"    # "rule" | "lr" | "xgb"

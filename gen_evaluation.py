@@ -70,7 +70,7 @@ def gen_one(client, model, question, article_ids, laws_by_id, retriever):
         law = laws_by_id.get(aid, {})
         name = retriever.id_to_name(aid)
         content = str(law.get("content", ""))
-        lines.append(f"{i + 1}. {name}：{content}")
+        lines.append(f"{i + 1}. {name}{config.ARTICLE_COLON}{content}")
     prompt = GEN_PROMPT.format(question=question, articles="\n".join(lines))
     resp = client.chat.completions.create(
         model=model,

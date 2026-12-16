@@ -20,7 +20,7 @@ class DenseRetriever:
         self.laws = laws
         self.ids = [law.get("id", law.get("law_id", i)) for i, law in enumerate(laws)]
         self.names = [law.get("name", law.get("title", "")) for law in laws]
-        self.texts = [n + "。" + law.get("content", "") for n, law in zip(self.names, laws)]
+        self.texts = [n + config.LAW_SEPARATOR + law.get("content", "") for n, law in zip(self.names, laws)]
         self.embedder = embedder or self._default_embedder()
         self.law_vectors = law_vectors
         self.index = None
@@ -104,13 +104,13 @@ class BM25Retriever:
         self.laws = laws
         self.ids = [law.get("id", law.get("law_id", i)) for i, law in enumerate(laws)]
         self.names = [law.get("name", law.get("title", "")) for law in laws]
-        self.texts = [n + "。" + law.get("content", "") for n, law in zip(self.names, laws)]
+        self.texts = [n + config.LAW_SEPARATOR + law.get("content", "") for n, law in zip(self.names, laws)]
         if tokenizer is None:
             try:
                 import jieba
                 self.tokenizer = lambda t: [w for w in jieba.cut(t) if w.strip()]
             except ImportError:
-                self.tokenizer = lambda t: [w for w in t.replace("。", " ").split()]
+                self.tokenizer = lambda t: [w for w in t.replace(config.LAW_SEPARATOR, " ").split()]
         else:
             self.tokenizer = tokenizer
         self._build_index()
